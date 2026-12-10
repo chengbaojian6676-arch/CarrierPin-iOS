@@ -20,7 +20,7 @@ struct SelectCMCCConfigIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let status = try await AppModel.shared.connectAndInstallProfile(identifier: "com.apple.CMCC_cn", version: "73.0", searchQuery: "CMCC_cn")
-        return .result(dialog: status)
+        return .result(dialog: IntentDialog(stringLiteral: status))
     }
 }
 
