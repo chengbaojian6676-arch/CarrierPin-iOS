@@ -143,7 +143,7 @@ final class AppModel: ObservableObject {
                         self.saveDraft()
                         self.events.send(OperationEvent(title: pending?.targetID ?? "Профиль", detail: pending?.isRestore == true ? "Штатный оператор активен после сброса" : "Активный профиль и версия подтверждены", date: Date(), context: pending.map { OperationContext(receipt: $0, line: result?.active, active: result?.active) }))
                     } else if let result {
-                        let active = result.active.map { " · активен \\($0.bundleID) \\($0.version)" } ?? ""
+                        let active = result.active.map { " · активен \($0.bundleID) \($0.version)" } ?? ""
                         self.events.send(OperationEvent(title: pending?.targetID ?? "Проверка", detail: result.title + active, date: Date(), context: pending.map { OperationContext(receipt: $0, line: result.active, active: result.active) }))
                     }
                     self.finish(result?.title ?? "iPhone подключён · данные прочитаны")
