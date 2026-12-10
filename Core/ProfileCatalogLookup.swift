@@ -16,8 +16,11 @@ enum ProfileCatalogLookup {
     }
 
     static func exact(identifier: String, version: String, device: DeviceSnapshot?, profiles: [CarrierProfile]) -> [CarrierProfile] {
-        available(profiles: profiles, device: device)
-            .filter { $0.identifier == identifier && $0.version == version }
+        let matches = profiles.filter { $0.identifier == identifier && $0.version == version }
+        guard let device else { return matches.sorted { $0.path < $1.path } }
+        let compatible = matches.filter { $0.compatibility(hardware: device.hardware, product: device.product) != 50 }
+        let score = compatible.map { $0.compatibility(hardware: device.hardware, product: device.product) }.max()
+        return compatible.filter { $0.compatibility(hardware: device.hardware, product: device.product) == score }.sorted { $0.path < $1.path }
     }
 
     static func versions(identifier: String, device: DeviceSnapshot?, profiles: [CarrierProfile]) -> [CarrierProfile] {
