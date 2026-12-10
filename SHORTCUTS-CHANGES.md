@@ -1,0 +1,27 @@
+# CarrierSelector Shortcuts and live installation verification
+
+## Added App Intents
+
+- `ReadLastSelectedSIMIntent`: connects through the existing LocalDevVPN/Remote Pairing transport and reports the SIM restored from `InstallationDraftStore`.
+- `SelectCMCCConfigIntent`: selects `com.apple.CMCC_cn`, version `72.0.1`, for the saved SIM and current device.
+- `SelectCarrierLab72Intent`: selects `com.apple.CarrierLab`, version `72.0`, for the saved SIM and current device.
+
+Each selection intent only selects the profile and opens the Installation screen. It does not silently install a carrier profile; the existing in-app installation confirmation remains in place.
+
+## Installation verification change
+
+The previous flow treated a user-confirmed reboot as a prerequisite for verification. That gate has been removed. A pending install receipt is now verified against the live SIM data returned by the device:
+
+- device identity must match the device that received the install;
+- exactly one matching SIM must be found;
+- the active bundle identifier must match the target profile;
+- for ordinary profile installs, the active version must match the requested version;
+- for stock restore, the OS-selected version remains accepted as before.
+
+The pending receipt is cleared only when the live state matches. A second profile selection/install is therefore allowed after the first profile is actually reported active, without a hard-coded reboot requirement. If the device still reports the previous profile after the wait, the second selection is blocked and the app asks for another live check. This preserves the no-blind-retry protection for uncertain installs.
+
+## Validation performed
+
+- Swift syntax parse across all Swift files: passed.
+- Python unit tests in `Tests`: 5 passed.
+- Full Xcode/iOS build and device runtime test: not run in this environment (Xcode/macOS unavailable).
