@@ -38,10 +38,8 @@ struct SelectCarrierLab72Intent: AppIntent {
 
 struct CarrierSelectorShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        [
-        AppShortcut(intent: ReadLastSelectedSIMIntent(), phrases: ["在\(.applicationName)中读取上次选择的 SIM"], shortTitle: "读取上次 SIM", systemImageName: "simcard"),
-        AppShortcut(intent: SelectCMCCConfigIntent(), phrases: ["在\(.applicationName)中选择中国移动配置"], shortTitle: "选择 CMCC 72.0.1", systemImageName: "simcard"),
+        AppShortcut(intent: ReadLastSelectedSIMIntent(), phrases: ["在\(.applicationName)中读取上次选择的 SIM"], shortTitle: "读取上次 SIM", systemImageName: "simcard")
+        AppShortcut(intent: SelectCMCCConfigIntent(), phrases: ["在\(.applicationName)中选择中国移动配置"], shortTitle: "选择 CMCC 72.0.1", systemImageName: "simcard")
         AppShortcut(intent: SelectCarrierLab72Intent(), phrases: ["在\(.applicationName)中选择 CarrierLab 72.0"], shortTitle: "选择 CarrierLab 72.0", systemImageName: "simcard")
-        ]
     }
 }
