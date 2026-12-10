@@ -253,7 +253,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func downloadCatalog(completion: ((Result<Void, Error>) -> Void)? = nil) {
+    func downloadCatalog() {
+        downloadCatalog(completion: nil)
+    }
+
+    func downloadCatalog(completion: ((Result<Void, Error>) -> Void)?) {
         guard begin("Загрузка пакетов…") else {
             completion?(.failure(CarrierError.message("CarrierSelector 忙于其他操作，无法下载配置包。")))
             return
