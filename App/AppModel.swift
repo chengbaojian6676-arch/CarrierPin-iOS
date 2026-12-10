@@ -176,15 +176,19 @@ final class AppModel: ObservableObject {
             throw CarrierError.message("上一份配置尚未确认生效（\(detail)）。请继续等待并重新读取 SIM；确认目标配置和版本后才能安装下一份配置。")
         }
         guard let snapshot = device, let line = selectedLine,
-              snapshot.lines.contains(where: { $0.id == line.id }),
-              let profile = catalog.profiles.first(where: {
-                  $0.identifier == identifier && $0.version == version &&
-                  $0.compatibility(hardware: snapshot.hardware, product: snapshot.product) != 50
-              }) else {
-            throw CarrierError.message("未找到适用于当前设备的 \(identifier) \(version) 配置，未更改配置。")
+              snapshot.lines.contains(where: { $0.id == line.id }) else {
+            throw CarrierError.message("未能恢复上次选择的 SIM。请先在 CarrierSelector 中手动选择一次 SIM。")
+        }
+        let matches = catalog.profiles.filter { $0.identifier == identifier && $0.version == version }
+        guard !matches.isEmpty else {
+            throw CarrierError.message("完整配置目录中不存在 \(identifier) \(version)。未更改配置。")
+        }
+        guard let profile = ProfileCatalogLookup.exact(
+            identifier: identifier, version: version, device: snapshot, profiles: catalog.profiles
+        ).first else {
+            throw CarrierError.message("目录中存在 \(identifier) \(version)，但没有适用于当前设备 HardwareModel 的配置变体。未更改配置。")
         }
         choose(profile)
-        showInstallation()
     }
 
     @MainActor
