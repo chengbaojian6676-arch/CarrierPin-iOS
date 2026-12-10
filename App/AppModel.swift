@@ -169,7 +169,7 @@ final class AppModel: ObservableObject {
     }
 
     @MainActor
-    func connectAndSelectProfile(identifier: String, version: String) async throws {
+    func connectAndSelectProfile(identifier: String, version: String, searchQuery: String) async throws {
         try await connectForShortcut()
         guard receipt == nil else {
             let detail = verification?.title ?? "上一份配置尚未验证"
@@ -179,14 +179,17 @@ final class AppModel: ObservableObject {
               snapshot.lines.contains(where: { $0.id == line.id }) else {
             throw CarrierError.message("未能恢复上次选择的 SIM。请先在 CarrierSelector 中手动选择一次 SIM。")
         }
-        let matches = catalog.profiles.filter { $0.identifier == identifier && $0.version == version }
-        guard !matches.isEmpty else {
+        let exactMatches = catalog.profiles.filter { $0.identifier == identifier && $0.version == version }
+        guard !exactMatches.isEmpty else {
             throw CarrierError.message("完整配置目录中不存在 \(identifier) \(version)。未更改配置。")
         }
-        guard let profile = ProfileCatalogLookup.exact(
-            identifier: identifier, version: version, device: snapshot, profiles: catalog.profiles
-        ).first else {
-            throw CarrierError.message("目录中存在 \(identifier) \(version)，但没有适用于当前设备 HardwareModel 的配置变体。未更改配置。")
+        // Match the Profiles screen: use its device-filtered, best-variant catalog and the same query matcher.
+        let profile = catalog.available(for: snapshot).first {
+            $0.identifier == identifier && $0.version == version &&
+            ProfileSearch.matches($0, query: searchQuery, research: catalog.research)
+        }
+        guard let profile else {
+            throw CarrierError.message("目录中存在 \(identifier) \(version)，但搜索“\(searchQuery)”在当前设备的 Profiles 结果中没有可选择的变体。未更改配置。")
         }
         choose(profile)
     }

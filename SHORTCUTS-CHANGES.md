@@ -3,8 +3,8 @@
 ## Added App Intents
 
 - `ReadLastSelectedSIMIntent`: connects through the existing LocalDevVPN/Remote Pairing transport and reports the SIM restored from `InstallationDraftStore`.
-- `SelectCMCCConfigIntent`: selects `com.apple.CMCC_cn`, version `72.0.1`, for the saved SIM and current device.
-- `SelectCarrierLab72Intent`: selects `com.apple.CarrierLab`, version `72.0`, for the saved SIM and current device.
+- `SelectCMCCConfigIntent`: selects `com.apple.CMCC_cn`, version `73.0`, for the saved SIM and current device.
+- `SelectCarrierLab73Intent`: selects `com.apple.CarrierLab`, version `73.0`, for the saved SIM and current device.
 
 Each selection intent only selects the profile and opens the Installation screen. It does not silently install a carrier profile; the existing in-app installation confirmation remains in place.
 
@@ -25,3 +25,10 @@ The pending receipt is cleared only when the live state matches. A second profil
 - Swift syntax parse across all Swift files: passed.
 - Python unit tests in `Tests`: 5 passed.
 - Full Xcode/iOS build and device runtime test: not run in this environment (Xcode/macOS unavailable).
+
+
+## Catalog parity
+
+- Shortcut selection uses the same device-filtered `CatalogStore.available(for:)` result as the Profiles page, retaining one highest-scoring HardwareModel variant per bundle ID and version (with the same tie behavior).
+- It applies `ProfileSearch.matches` to the exact query (`CMCC_cn` or `CarrierLab`) and exact version (`73.0`) before calling `choose(profile)`.
+- The existing receipt gate still requires the prior install to be verified against live SIM data before another profile can be selected. The native installation screen and its confirmation remain in control of installation.

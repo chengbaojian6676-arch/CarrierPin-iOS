@@ -53,16 +53,7 @@ final class CatalogStore {
         else { try FileManager.default.moveItem(at: staged, to: archivePath) }
     }
     func available(for device: DeviceSnapshot?) -> [CarrierProfile] {
-        var best: [String: CarrierProfile] = [:]
-        for profile in profiles {
-            let score = device.map { profile.compatibility(hardware: $0.hardware, product: $0.product) } ?? 100
-            guard score != 50 else { continue }
-            let key = profile.identifier + "@" + profile.version
-            if let current = best[key], let device,
-               current.compatibility(hardware: device.hardware, product: device.product) >= score { continue }
-            if best[key] == nil || device != nil { best[key] = profile }
-        }
-        return best.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        ProfileCatalogLookup.available(profiles: profiles, device: device)
     }
     func files(for profile: CarrierProfile) throws -> [(String, Data)] {
         try validate(archivePath)
