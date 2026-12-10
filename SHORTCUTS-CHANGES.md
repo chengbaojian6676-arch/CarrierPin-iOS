@@ -4,9 +4,9 @@
 
 - `ReadLastSelectedSIMIntent`: connects through the existing LocalDevVPN/Remote Pairing transport and reports the SIM restored from `InstallationDraftStore`.
 - `SelectCMCCConfigIntent`: selects `com.apple.CMCC_cn`, version `73.0`, for the saved SIM and current device.
-- `SelectCarrierLab73Intent`: selects `com.apple.CarrierLab`, version `73.0`, for the saved SIM and current device.
+- `SelectCarrierLab73Intent`: automatically installs `com.apple.CarrierLab`, version `73.0`, for the saved SIM and current device.
 
-The CMCC intent selects the best device variant from the same Profiles search results, downloads the package catalog when needed, skips the in-app confirmation alert, and calls the existing installation pipeline. It returns only after the send operation finishes. The CarrierLab intent remains selection-only. A later live SIM read is still required to verify the active bundle and version.
+The CMCC intent selects the best device variant from the same Profiles search results, downloads the package catalog when needed, skips the in-app confirmation alert, and calls the existing installation pipeline. It returns only after the send operation finishes. The CarrierLab intent follows the same automatic download and installation path as CMCC. A later live SIM read is still required to verify the active bundle and version.
 
 ## Installation verification change
 
@@ -39,3 +39,9 @@ The pending receipt is cleared only when the live state matches. A second profil
 - `connectAndInstallProfile` restores the saved SIM, verifies there is no unreadable or unverified prior receipt, selects the exact `CMCC_cn` 73.0 variant by the Profiles search matcher, downloads packages if needed, checks the same installation blockers, then awaits the existing `install` operation.
 - The existing installer still revalidates device identity, SIM identity, HardwareModel compatibility, package integrity, active version/downgrade restrictions, and persists an install receipt before the send. A second install remains blocked until a live read confirms the previous target.
 - The Shortcut skips the app's confirmation alert only. It reports that the profile was sent; it does not claim the carrier profile became active. Live SIM verification remains a separate step.
+
+
+## Automatic CarrierLab installation
+
+- The CarrierLab shortcut uses the same `connectAndInstallProfile` path with the `CarrierLab` search query. It downloads the package catalog if needed, applies device and receipt gates, then waits for the existing installer to return.
+- In a combined Shortcut, place `Wait 30 seconds` between CMCC and CarrierLab. The CarrierLab action reconnects and verifies the CMCC receipt first; if the device does not yet report CMCC 73.0 active, the second send is blocked for safety.
