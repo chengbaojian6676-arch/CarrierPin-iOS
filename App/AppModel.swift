@@ -195,6 +195,50 @@ final class AppModel: ObservableObject {
     }
 
     @MainActor
+    func connectAndInstallProfile(identifier: String, version: String, searchQuery: String) async throws -> String {
+        try await connectForShortcut()
+        guard !receiptUnreadable else {
+            throw CarrierError.message("上一份安装状态无法读取。为避免重复发送，请先在 CarrierSelector 中检查设备。")
+        }
+        guard receipt == nil else {
+            let detail = verification?.title ?? "上一份配置尚未验证"
+            throw CarrierError.message("上一份配置尚未确认生效（\(detail)），目前不能自动发送新配置。")
+        }
+        guard let snapshot = device, let line = selectedLine,
+              snapshot.lines.contains(where: { $0.id == line.id }) else {
+            throw CarrierError.message("未能恢复上次选择的 SIM。请先在 CarrierSelector 中手动选择一次 SIM。")
+        }
+        let profile = catalog.available(for: snapshot).first {
+            $0.identifier == identifier && $0.version == version &&
+            ProfileSearch.matches($0, query: searchQuery, research: catalog.research)
+        }
+        guard let profile else {
+            let exists = catalog.profiles.contains { $0.identifier == identifier && $0.version == version }
+            let detail = exists ? "搜索“\(searchQuery)”中没有适用于当前 HardwareModel 的变体" : "目录中不存在目标配置"
+            throw CarrierError.message("\(detail)：\(identifier) \(version)。未更改配置。")
+        }
+        choose(profile)
+        if !catalog.isDownloaded { try await downloadCatalogForShortcut() }
+        if let blocker = installationBlocker { throw CarrierError.message(blocker) }
+        try await installForShortcut(profile, line: line)
+        return "已自动向所选 SIM 发送 \(profile.name) \(profile.version)。请稍后读取 SIM，确认 iPhone 实际启用的配置和版本。"
+    }
+
+    @MainActor
+    private func downloadCatalogForShortcut() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            downloadCatalog { result in continuation.resume(with: result) }
+        }
+    }
+
+    @MainActor
+    private func installForShortcut(_ profile: CarrierProfile, line: SIMLine) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            install(profile, line: line) { result in continuation.resume(with: result) }
+        }
+    }
+
+    @MainActor
     private func connectForShortcut() async throws {
         guard !busy else { throw CarrierError.message("CarrierSelector 正在执行其他操作，请稍后重试。") }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -209,8 +253,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func downloadCatalog() {
-        guard begin("Загрузка пакетов…") else { return }
+    func downloadCatalog(completion: ((Result<Void, Error>) -> Void)? = nil) {
+        guard begin("Загрузка пакетов…") else {
+            completion?(.failure(CarrierError.message("CarrierSelector 忙于其他操作，无法下载配置包。")))
+            return
+        }
         let id = UUID()
         downloadID = id; downloadProgress = DownloadProgress(); downloadRetryAvailable = false; downloadMessage = nil
         let catalog = self.catalog
@@ -230,12 +277,15 @@ final class AppModel: ObservableObject {
                 self.downloadID = nil; self.downloader = nil; self.downloadProgress = nil
                 self.downloadCanResume = resumeStore.load(url: CatalogStore.archiveURL, digest: CatalogStore.digest) != nil
                 switch result {
-                case .success: self.finish("Пакеты загружены")
+                case .success:
+                    self.finish("Пакеты загружены")
+                    completion?(.success(()))
                 case .failure(let error):
                     self.downloadRetryAvailable = true
                     self.downloadMessage = error is CancellationError ? (self.downloadCanResume ? "Загрузка приостановлена." : "Загрузка остановлена. Продолжение недоступно.") : "Пакеты не загружены. " + error.localizedDescription
                     if error is CancellationError { self.finish(self.downloadCanResume ? "Загрузка приостановлена" : "Загрузка остановлена") }
                     else { self.finish("Не удалось загрузить пакеты", error: error) }
+                    completion?(.failure(error))
                 }
             }
         })
@@ -313,8 +363,11 @@ final class AppModel: ObservableObject {
             }
         }
     }
-    func install(_ profile: CarrierProfile, line: SIMLine) {
-        guard let expectedDevice = device, receipt == nil, !receiptUnreadable, begin("Проверка пакета и выбранной SIM…") else { return }
+    func install(_ profile: CarrierProfile, line: SIMLine, completion: ((Result<Void, Error>) -> Void)? = nil) {
+        guard let expectedDevice = device, receipt == nil, !receiptUnreadable, begin("Проверка пакета и выбранной SIM…") else {
+            completion?(.failure(CarrierError.message("Установка заблокирована: проверьте SIM, устройство и состояние предыдущей операции.")))
+            return
+        }
         verifiedReceipt = nil; verification = nil
         let recordURL = receiptURL
         worker.async {
@@ -357,6 +410,7 @@ final class AppModel: ObservableObject {
                     self.receipt = sent
                     self.finish("Профиль отправлен. Подождите применения, затем проверьте активный профиль через LocalDevVPN.")
                     self.events.send(OperationEvent(title: profile.name, detail: "Отправлен · ожидается проверка фактически активного профиля", date: Date(), context: sent.map { OperationContext(receipt: $0, line: line) }))
+                    completion?(.success(()))
                 }
             } catch {
                 let uncertain = pending
@@ -364,6 +418,7 @@ final class AppModel: ObservableObject {
                     self.receipt = uncertain
                     self.finish(uncertain == nil ? "Установка не началась" : "Результат отправки не подтверждён. Автоповтор отключён. Повторно прочитайте SIM и проверьте фактически активный профиль.", error: error)
                     self.events.send(OperationEvent(title: profile.name, detail: uncertain == nil ? "Не отправлен" : "Результат отправки неизвестен", date: Date(), context: uncertain.map { OperationContext(receipt: $0, line: line) } ?? OperationContext(device: expectedDevice, line: line, target: profile)))
+                    completion?(.failure(error))
                 }
             }
         }

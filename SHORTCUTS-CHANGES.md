@@ -6,7 +6,7 @@
 - `SelectCMCCConfigIntent`: selects `com.apple.CMCC_cn`, version `73.0`, for the saved SIM and current device.
 - `SelectCarrierLab73Intent`: selects `com.apple.CarrierLab`, version `73.0`, for the saved SIM and current device.
 
-Each selection intent only selects the profile and opens the Installation screen. It does not silently install a carrier profile; the existing in-app installation confirmation remains in place.
+The CMCC intent selects the best device variant from the same Profiles search results, downloads the package catalog when needed, skips the in-app confirmation alert, and calls the existing installation pipeline. It returns only after the send operation finishes. The CarrierLab intent remains selection-only. A later live SIM read is still required to verify the active bundle and version.
 
 ## Installation verification change
 
@@ -32,3 +32,10 @@ The pending receipt is cleared only when the live state matches. A second profil
 - Shortcut selection uses the same device-filtered `CatalogStore.available(for:)` result as the Profiles page, retaining one highest-scoring HardwareModel variant per bundle ID and version (with the same tie behavior).
 - It applies `ProfileSearch.matches` to the exact query (`CMCC_cn` or `CarrierLab`) and exact version (`73.0`) before calling `choose(profile)`.
 - The existing receipt gate still requires the prior install to be verified against live SIM data before another profile can be selected. The native installation screen and its confirmation remain in control of installation.
+
+
+## Automatic CMCC installation
+
+- `connectAndInstallProfile` restores the saved SIM, verifies there is no unreadable or unverified prior receipt, selects the exact `CMCC_cn` 73.0 variant by the Profiles search matcher, downloads packages if needed, checks the same installation blockers, then awaits the existing `install` operation.
+- The existing installer still revalidates device identity, SIM identity, HardwareModel compatibility, package integrity, active version/downgrade restrictions, and persists an install receipt before the send. A second install remains blocked until a live read confirms the previous target.
+- The Shortcut skips the app's confirmation alert only. It reports that the profile was sent; it does not claim the carrier profile became active. Live SIM verification remains a separate step.

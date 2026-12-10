@@ -13,14 +13,14 @@ struct ReadLastSelectedSIMIntent: AppIntent {
 }
 
 struct SelectCMCCConfigIntent: AppIntent {
-    static var title: LocalizedStringResource = "选择中国移动 CMCC_cn 73.0"
-    static var description = IntentDescription("读取上次选择的 SIM，在运营商配置搜索中输入 CMCC_cn 并选择 73.0 版本。")
+    static var title: LocalizedStringResource = "自动安装中国移动 CMCC_cn 73.0"
+    static var description = IntentDescription("读取上次选择的 SIM，按设备型号搜索 CMCC_cn 73.0；若配置包未下载则先下载，然后跳过应用内确认并自动发送安装。")
     static var openAppWhenRun: Bool = true
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await AppModel.shared.connectAndSelectProfile(identifier: "com.apple.CMCC_cn", version: "73.0", searchQuery: "CMCC_cn")
-        return .result(dialog: "已在 CMCC_cn 搜索结果中选择 73.0。请在 CarrierSelector 中确认安装。")
+        let status = try await AppModel.shared.connectAndInstallProfile(identifier: "com.apple.CMCC_cn", version: "73.0", searchQuery: "CMCC_cn")
+        return .result(dialog: status)
     }
 }
 
@@ -39,7 +39,7 @@ struct SelectCarrierLab73Intent: AppIntent {
 struct CarrierSelectorShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: ReadLastSelectedSIMIntent(), phrases: ["在\(.applicationName)中读取上次选择的 SIM"], shortTitle: "读取上次 SIM", systemImageName: "simcard")
-        AppShortcut(intent: SelectCMCCConfigIntent(), phrases: ["在\(.applicationName)中选择中国移动配置"], shortTitle: "选择 CMCC_cn 73.0", systemImageName: "simcard")
+        AppShortcut(intent: SelectCMCCConfigIntent(), phrases: ["在\(.applicationName)中自动安装中国移动配置"], shortTitle: "自动安装 CMCC_cn 73.0", systemImageName: "simcard")
         AppShortcut(intent: SelectCarrierLab73Intent(), phrases: ["在\(.applicationName)中选择 CarrierLab 73.0"], shortTitle: "选择 CarrierLab 73.0", systemImageName: "simcard")
     }
 }
