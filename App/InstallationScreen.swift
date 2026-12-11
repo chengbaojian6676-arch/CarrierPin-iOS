@@ -62,7 +62,6 @@ struct InstallationScreen: View {
                     Button { connection = true } label: { Label("Настройки подключения", systemImage: "link") }
                     NavigationLink { HistoryScreen() } label: { Label("История операций", systemImage: "clock") }
                 }
-                CreditsSection()
             }
             .carrierScreen()
             .navigationTitle("Установка")

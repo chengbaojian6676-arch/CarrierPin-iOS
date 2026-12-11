@@ -3,13 +3,10 @@ import SwiftUI
 struct ProfileResearchSections: View {
     let profile: CarrierProfile
     @EnvironmentObject private var model: AppModel
-    @AppStorage("profiles.russianOperator") private var operatorID = RussianOperator.all.rawValue
-    @AppStorage("profiles.operatorAutomatic") private var automaticOperator = true
-    private var selectedOperator: RussianOperator { automaticOperator ? model.inferredOperator ?? .all : RussianOperator(rawValue: operatorID) ?? .all }
     private var research: ProfileResearch { model.catalog.research }
-    private var notes: [RussiaRule] { research.rules(for: profile, operator: selectedOperator) }
+    private var notes: [RussiaRule] { research.rules(for: profile, operator: .all) }
     private var candidate: Bool {
-        research.isCandidate(profile, operator: selectedOperator, hardware: model.device?.hardware)
+        research.isCandidate(profile, operator: .all, hardware: model.device?.hardware)
     }
 
     var body: some View {
@@ -22,7 +19,6 @@ struct ProfileResearchSections: View {
             Text("Эти параметры записаны в профиле. Работу VoLTE, VoWiFi и 5G определяют также SIM и сеть оператора.")
         }
         Section {
-            OperatorFilterPicker()
             Label(candidate ? "В подборке для России" : "Не входит в подборку",
                   systemImage: candidate ? "checklist" : "info.circle")
                 .foregroundStyle(candidate ? CarrierStyle.accent : Color.secondary)

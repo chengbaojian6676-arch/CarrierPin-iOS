@@ -42,10 +42,6 @@ final class AppModel: ObservableObject {
     private let receiptURL: URL
 
     private init() {
-        let preferences = UserDefaults.standard
-        if preferences.object(forKey: "profiles.operatorAutomatic") == nil {
-            preferences.set(preferences.object(forKey: "profiles.russianOperator") == nil, forKey: "profiles.operatorAutomatic")
-        }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         receiptURL = support.appendingPathComponent("pending-install.json")
         if FileManager.default.fileExists(atPath: receiptURL.path) {
@@ -498,10 +494,6 @@ final class AppModel: ObservableObject {
         }
         guard catalog.isDownloaded else { return "Загрузите пакеты для установки · около 170 МБ." }
         return nil
-    }
-    var inferredOperator: RussianOperator? {
-        guard selectedLine?.mcc == "250" else { return nil }
-        return RussianOperator.inferred(nativeIdentifier: stockProfile?.identifier)
     }
     var stockProfile: CarrierProfile? {
         guard let device, let line = selectedLine else { return nil }
