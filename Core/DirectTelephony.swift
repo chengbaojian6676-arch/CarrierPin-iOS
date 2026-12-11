@@ -5,8 +5,8 @@ enum DirectTelephonyMetric: String, CaseIterable {
     case context, imsVoice, imsSMS, imsConnection, attached, nrSA, nrNSA
     var title: String {
         switch self {
-        case .context: return "数据连接"
-        case .imsVoice: return "IMS 语音"
+        case .context: return "Доступ к данным"
+        case .imsVoice: return "Голос в IMS"
         case .imsSMS: return "SMS в IMS"
         case .imsConnection: return "Соединение IMS"
         case .attached: return "Регистрация для передачи данных"
@@ -29,22 +29,22 @@ struct DirectTelephonyReading: Identifiable {
     var text: String {
         guard status == .value, let value else {
             switch status {
-            case .error: return code.map { "错误码 \($0)" } ?? "请求失败"
-            case .unsupported: return "此 iOS 版本不支持"
-            case .empty: return "无数据"
-            case .signature, .invalid: return "响应格式未知"
-            case .exception: return "无法执行请求"
-            case .value: return "无数据"
+            case .error: return code.map { "Ошибка \($0)" } ?? "Ошибка запроса"
+            case .unsupported: return "Недоступно в этой версии iOS"
+            case .empty: return "Нет данных"
+            case .signature, .invalid: return "Неизвестный формат ответа"
+            case .exception: return "Не удалось выполнить запрос"
+            case .value: return "Нет данных"
             }
         }
         switch metric {
-        case .imsVoice, .imsSMS, .attached: return value ? "已注册" : "未注册"
-        case .imsConnection: return value ? "有" : "未检测到"
-        default: return value ? "是" : "否"
+        case .imsVoice, .imsSMS, .attached: return value ? "Зарегистрирован" : "Не зарегистрирован"
+        case .imsConnection: return value ? "Есть" : "Не обнаружено"
+        default: return value ? "Да" : "Нет"
         }
     }
     var reportLine: String {
-        var result = "SIM \(slot + 1) · \(metric.title)：\(text)"
+        var result = "SIM \(slot + 1) · \(ChineseText.value(metric.title))：\(ChineseText.value(text))"
         if let code { result += "；错误码 \(code)（\(domain ?? "other")）" }
         return result
     }
