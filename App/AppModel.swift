@@ -404,6 +404,8 @@ final class AppModel: ObservableObject {
         let recordURL = receiptURL
         worker.async {
             var pending: InstallReceipt?
+            var immediateSnapshot: DeviceSnapshot?
+            var immediateVerification: ProfileVerification?
             do {
                 try PairingStore.withFile { pairing in
                     let connection = try DeviceTransport(pairingURL: pairing)
@@ -437,11 +439,44 @@ final class AppModel: ObservableObject {
                         pending = record
                     }
                 }
+                if let record = pending {
+                    // Give CommCenter time to reload the just-installed IPCC, then
+                    // read back the active SIM profile without requiring a reboot.
+                    Thread.sleep(forTimeInterval: 8)
+                    let snapshot = try PairingStore.withFile {
+                        try DeviceTransport(pairingURL: $0).snapshot()
+                    }
+                    let result = ProfileVerification(receipt: record, device: snapshot)
+                    immediateSnapshot = snapshot
+                    immediateVerification = result
+                    if result.confirmed { try FileManager.default.removeItem(at: recordURL) }
+                }
                 let sent = pending
+                let checkedSnapshot = immediateSnapshot
+                let checked = immediateVerification
                 DispatchQueue.main.async {
-                    self.receipt = sent
-                    self.finish("Профиль отправлен. Подождите применения, затем проверьте активный профиль через LocalDevVPN.")
-                    self.events.send(OperationEvent(title: profile.name, detail: "Отправлен · ожидается проверка фактически активного профиля", date: Date(), context: sent.map { OperationContext(receipt: $0, line: line) }))
+                    if let checkedSnapshot { self.adopt(checkedSnapshot) }
+                    self.verification = checked
+                    if let sent, checked?.confirmed == true {
+                        self.receipt = nil
+                        self.verifiedReceipt = sent
+                        self.simInstallPlan.confirm(sent)
+                        self.simInstallPlan.save()
+                        if let nextLine = self.simInstallPlan.nextLine(in: checkedSnapshot ?? expectedDevice, after: sent) {
+                            self.selectedLineID = nextLine.id
+                            self.selectedProfile = self.simInstallPlan.profile(for: nextLine, device: checkedSnapshot ?? expectedDevice, catalog: self.catalog.profiles)
+                        } else {
+                            self.selectedProfile = nil
+                        }
+                        self.saveDraft()
+                        self.finish("配置已发送，并确认目标配置与版本已生效。")
+                        self.events.send(OperationEvent(title: sent.targetID, detail: "已确认当前运营商配置和版本", date: Date(), context: OperationContext(receipt: sent, line: checked?.active, active: checked?.active)))
+                    } else {
+                        self.receipt = sent
+                        let detail = checked.map { ChineseText.value($0.title) + " · 尚未确认目标配置" } ?? "已发送配置，请稍候后重新读取 SIM 卡检查。"
+                        self.finish(detail)
+                        self.events.send(OperationEvent(title: profile.name, detail: detail, date: Date(), context: sent.map { OperationContext(receipt: $0, line: checked?.active ?? line, active: checked?.active) }))
+                    }
                     completion?(.success(()))
                 }
             } catch {

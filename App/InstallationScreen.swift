@@ -199,8 +199,8 @@ struct InstallationScreen: View {
                 Label(ChineseText.value(result.title), systemImage: "exclamationmark.circle").font(.title3.bold())
                 Text(ChineseText.value(result.guidance)).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "3", title: "等待配置生效", detail: "发送成功不代表配置已经启用。稍后重新读取 SIM，并检查实际生效的配置和版本。")
-                Text("保持 LocalDevVPN 连接。稍后点击下方“检查安装”。只有确认目标配置和版本已生效，才能继续安装下一张 SIM。")
+                StepHeading(number: "3", title: "检查配置是否生效", detail: "发送后应用会自动等待片刻并读取所选 SIM，无需先重启 iPhone。")
+                Text("如果连接中断或仍显示旧配置，请保持 LocalDevVPN 开启，再点按下方“检查安装”。重启只作为未能应用时的后备步骤。确认目标配置和版本后，才能继续安装下一张 SIM。")
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
             ValueRow(title: "目标配置", value: profileTitle(pending.targetID, version: pending.targetVersion))
