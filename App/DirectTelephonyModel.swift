@@ -75,8 +75,9 @@ final class DirectTelephonyModel: ObservableObject {
         #else
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         #endif
-        return ["Прямые запросы CoreTelephony", system, phase,
+        return ["CoreTelephony 直接查询", system, ChineseText.value(phase),
                 readings.map(\.reportLine).joined(separator: "\n")].joined(separator: "\n")
     }
     deinit { cancellation?.cancel(); timer?.invalidate() }
 }
+
