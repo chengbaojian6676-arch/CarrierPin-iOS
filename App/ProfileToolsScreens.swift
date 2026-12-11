@@ -7,7 +7,7 @@ struct CurrentProfileScreen: View {
             if let line = model.selectedLine {
                 let exact = ProfileCatalogLookup.exact(identifier: line.bundleID, version: line.version, device: model.device, profiles: model.catalog.profiles)
                 let versions = ProfileCatalogLookup.versions(identifier: line.bundleID, device: model.device, profiles: model.catalog.profiles)
-                Section("Активен на \(line.maskedIdentity)") {
+                Section("当前启用于 \(line.maskedIdentity)") {
                     ValueRow(title: "Пакет", value: line.bundleID.replacingOccurrences(of: "com.apple.", with: ""))
                     ValueRow(title: "Версия", value: line.version)
                     if let profile = exact.first {
@@ -33,7 +33,6 @@ struct CurrentProfileScreen: View {
         }.carrierScreen().navigationTitle("Текущий профиль").navigationBarTitleDisplayMode(.inline)
     }
 }
-
 struct CompareProfilesScreen: View {
     @EnvironmentObject private var model: AppModel
     @ViewState<CarrierProfile?> private var first: CarrierProfile?
@@ -98,20 +97,4 @@ private struct ProfileChooser: View {
     }
 }
 
-struct OperatorFilterPicker: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("profiles.russianOperator") private var manual = RussianOperator.all.rawValue
-    @AppStorage("profiles.operatorAutomatic") private var automatic = true
-    var body: some View {
-        Picker("Оператор", selection: Binding(get: { automatic ? "automatic" : manual }, set: { value in
-            automatic = value == "automatic"
-            if !automatic { manual = value }
-        })) {
-            Text(model.inferredOperator.map { "По SIM: " + $0.title } ?? "По SIM: не определён").tag("automatic")
-            ForEach(RussianOperator.allCases) { Text($0.title).tag($0.rawValue) }
-        }
-        if automatic && model.inferredOperator == nil {
-            Text("Показаны все операторы РФ. Можно выбрать оператора вручную.").font(.footnote).foregroundStyle(.secondary)
-        }
-    }
-}
+

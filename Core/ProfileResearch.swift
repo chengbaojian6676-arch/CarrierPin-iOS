@@ -5,13 +5,13 @@ enum RussianOperator: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: return "Все операторы РФ"
-        case .mts: return "МТС"
-        case .megafon: return "МегаФон"
-        case .beeline: return "Билайн"
+        case .all: return "俄罗斯所有运营商"
+        case .mts: return "MTS"
+        case .megafon: return "MegaFon"
+        case .beeline: return "Beeline"
         case .t2: return "T2 / Tele2"
         case .yota: return "Yota"
-        case .other: return "Другие / виртуальные"
+        case .other: return "其他 / 虚拟运营商"
         }
     }
 }
@@ -158,3 +158,4 @@ struct ProfileResearch {
         Array(Set(settings(for: profile, hardware: hardware).flatMap(\.blockers))).sorted()
     }
 }
+

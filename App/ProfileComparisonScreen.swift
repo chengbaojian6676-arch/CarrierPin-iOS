@@ -34,20 +34,20 @@ struct ComparisonSections: View {
     var firstLabel = "Текущий"
     var secondLabel = "Выбранный"
     var body: some View {
-        Section("Отличаются · \(comparison.changed.count)") {
+        Section("有差异 · \(comparison.changed.count)") {
             if comparison.changed.isEmpty {
                 Text(comparison.unknown.isEmpty ? "Сравниваемые настройки совпадают." : "В доступных данных отличий нет. Часть настроек сравнить не удалось.").foregroundStyle(.secondary)
             }
             ForEach(comparison.changed) { ComparisonRow(difference: $0, firstLabel: firstLabel, secondLabel: secondLabel) }
         }
         if !comparison.unknown.isEmpty {
-            Section("Недостаточно данных · \(comparison.unknown.count)") {
+            Section("数据不足 · \(comparison.unknown.count)") {
                 ForEach(comparison.unknown) { ComparisonRow(difference: $0, firstLabel: firstLabel, secondLabel: secondLabel) }
             }
         }
         if !comparison.unchanged.isEmpty {
             Section {
-                DisclosureGroup("Совпадают · \(comparison.unchanged.count)") {
+                DisclosureGroup("一致 · \(comparison.unchanged.count)") {
                     ForEach(comparison.unchanged) { ComparisonRow(difference: $0, firstLabel: firstLabel, secondLabel: secondLabel) }
                 }
             }
@@ -61,9 +61,10 @@ private struct ComparisonRow: View {
     let secondLabel: String
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(difference.title, systemImage: difference.changed ? "arrow.triangle.2.circlepath" : difference.comparable ? "equal.circle" : "questionmark.circle").font(.headline)
-            ValueRow(title: firstLabel, value: difference.current.text)
-            ValueRow(title: secondLabel, value: difference.selected.text)
+            Label(ChineseText.value(difference.title), systemImage: difference.changed ? "arrow.triangle.2.circlepath" : difference.comparable ? "equal.circle" : "questionmark.circle").font(.headline)
+            ValueRow(title: ChineseText.value(firstLabel), value: ChineseText.value(difference.current.text))
+            ValueRow(title: ChineseText.value(secondLabel), value: ChineseText.value(difference.selected.text))
         }.font(.subheadline).padding(.vertical, 6)
     }
 }
+

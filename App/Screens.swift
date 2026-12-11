@@ -63,7 +63,7 @@ struct ConnectionScreen: View {
                             .disabled(model.busy || model.receipt != nil)
                     }
                 }
-                if let error = library.errorMessage { Section { Text(error).font(.footnote).foregroundStyle(.red) } }
+                if let error = library.errorMessage { Section { Text(ChineseText.value(error)).font(.footnote).foregroundStyle(.red) } }
                 CreditsSection()
             }
             .carrierScreen()
@@ -83,7 +83,7 @@ struct ConnectionScreen: View {
             }
             .alert("Pairing-файл", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
                 Button("Понятно", role: .cancel) { importError = nil }
-            } message: { Text(importError ?? "") }
+            } message: { Text(ChineseText.value(importError ?? "")) }
             .alert("Удалить pairing?", isPresented: $deletingPairing) {
                 Button("Удалить", role: .destructive) {
                     do { try PairingStore.delete(); model.pairingChanged() }
@@ -115,8 +115,8 @@ struct AutomaticPairingView: View {
     var body: some View {
         if coordinator.running {
             VStack(alignment: .leading, spacing: 12) {
-                ProgressView(coordinator.phase).font(.subheadline)
-                Text("Выберите «\(coordinator.hostName)» в Настройках → Конфиденциальность и безопасность → Режим разработчика. Подтвердите код в системном окне.")
+                ProgressView(ChineseText.value(coordinator.phase)).font(.subheadline)
+                Text("请在“设置”→“隐私与安全性”→“开发者模式”中选择“\(coordinator.hostName)”，并在系统窗口中确认代码。")
                     .font(.footnote).foregroundStyle(.secondary)
                 if let pin = coordinator.pin {
                     Text(pin).font(.system(.largeTitle, design: .monospaced).bold()).tracking(6)
@@ -127,7 +127,7 @@ struct AutomaticPairingView: View {
                     Text("Код также отображается в системной карточке фоновой задачи. Если карточки нет, вернитесь сюда, скопируйте код и введите его в Настройках.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if let notice = coordinator.backgroundNotice { Text(notice).font(.footnote).foregroundStyle(.orange) }
+                if let notice = coordinator.backgroundNotice { Text(ChineseText.value(notice)).font(.footnote).foregroundStyle(.orange) }
                 Button("Отменить сопряжение", role: .cancel) { coordinator.cancel() }
             }.padding(.vertical, 8)
         }
@@ -139,15 +139,10 @@ struct ProfilesScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @ViewState<String> private var query = ""
     @ViewState<Bool> private var onlyFavorites = false
-    @AppStorage("profiles.russiaOnly") private var russiaOnly = true
-    @AppStorage("profiles.russianOperator") private var operatorID = RussianOperator.all.rawValue
-    @AppStorage("profiles.operatorAutomatic") private var automaticOperator = true
     @ViewState<[CarrierProfile]> private var available: [CarrierProfile] = []
-    private var selectedOperator: RussianOperator { automaticOperator ? model.inferredOperator ?? .all : RussianOperator(rawValue: operatorID) ?? .all }
     private var filtered: [CarrierProfile] {
         available.filter { profile in
             (!onlyFavorites || library.favorites.contains(profile.identifier)) &&
-            (!russiaOnly || model.catalog.research.isCandidate(profile, operator: selectedOperator, hardware: model.device?.hardware)) &&
             ProfileSearch.matches(profile, query: query, research: model.catalog.research)
         }
     }
@@ -165,45 +160,51 @@ struct ProfilesScreen: View {
                                 .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Очистить поиск")
                         }
                     }.frame(minHeight: 44)
-                    if !query.isEmpty && russiaOnly {
-                        Button("Искать во всём каталоге") { russiaOnly = false; onlyFavorites = false }
-                            .font(.subheadline)
-                    }
                 }
                 Section {
-                    Text("Откройте профиль, посмотрите его настройки и нажмите «Выбрать для установки».")
+                    Text("先选择要设置的 SIM 卡，再打开配置并点按“选择用于安装”。")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    if let line = model.selectedLine {
-                        Label("Для \(line.name) · \(line.maskedIdentity)", systemImage: "simcard").font(.subheadline)
+                    if let lines = model.device?.lines, !lines.isEmpty {
+                        HStack(spacing: 10) {
+                            ForEach(lines.indices, id: \.self) { index in
+                                let line = lines[index]
+                                let selected = model.selectedLine?.id == line.id
+                                let confirmed = model.isSIMConfirmed(line)
+                                Button { model.selectLine(line.id) } label: {
+                                    VStack(spacing: 6) {
+                                        HStack(spacing: 5) {
+                                            if confirmed { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                                            Text("SIM \(index + 1)").font(.headline)
+                                        }
+                                        Text(line.maskedIdentity).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                                        Text(confirmed ? "已确认" : (model.plannedProfile(for: line) == nil ? "待选配置" : "已选配置"))
+                                            .font(.caption2).foregroundStyle(confirmed ? .green : .secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 72)
+                                    .padding(.horizontal, 6)
+                                    .background(selected ? CarrierStyle.accent.opacity(0.15) : CarrierStyle.surface,
+                                                in: RoundedRectangle(cornerRadius: 14))
+                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? CarrierStyle.accent : .clear, lineWidth: 1.5))
+                                }.buttonStyle(.plain).disabled(model.busy || model.receipt != nil)
+                            }
+                        }
                     } else {
-                        Button("Подключить iPhone для подбора по модели") { model.showInstallation() }
+                        Button("连接 iPhone 并读取 SIM 卡") { model.showInstallation() }
                     }
-                    NavigationLink { CompareProfilesScreen() } label: { Label("Сравнить два профиля", systemImage: "arrow.left.arrow.right") }
                     Toggle("Только избранное", isOn: $onlyFavorites)
                 }
                 Section {
-                    Toggle("Для российских операторов", isOn: $russiaOnly)
-                    if russiaOnly {
-                        OperatorFilterPicker()
-                        Text("Подборка для выбранного оператора. Доступность услуг зависит от SIM и сети.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
                     if model.catalog.researchError != nil { Text("Не удалось загрузить описания профилей.").foregroundStyle(.orange) }
                 }
-                Section("\(filtered.count) профилей") {
+                Section("\(filtered.count) 个配置") {
                     ForEach(filtered) { profile in
                         NavigationLink { ProfileDetail(profile: profile) } label: {
                             ProfileCatalogRow(profile: profile,
-                                operators: model.catalog.research.rules(for: profile, operator: selectedOperator).first(where: \.candidate)?.operatorNames,
+                                operators: model.catalog.research.rules(for: profile, operator: .all).first(where: \.candidate)?.operatorNames,
                                 favorite: library.favorites.contains(profile.identifier))
                         }
                     }
-                    if filtered.isEmpty {
-                        if russiaOnly {
-                            ContentUnavailableView("Профили не найдены", systemImage: "line.3.horizontal.decrease.circle",
-                                description: Text("Измените запрос или отключите фильтр «Для российских операторов»."))
-                        } else { ContentUnavailableView.search(text: query) }
-                    }
+                    if filtered.isEmpty { ContentUnavailableView.search(text: query) }
                 }
                 CreditsSection()
             }
@@ -242,18 +243,8 @@ struct ProfileDetail: View {
                           systemImage: library.favorites.contains(profile.identifier) ? "star.fill" : "star")
                 }.disabled(!library.ready)
             }
-            if model.selectedLine != nil {
-                Section {
-                    NavigationLink { ProfileComparisonScreen(profile: profile) } label: {
-                        Label("Сравнить с текущим профилем", systemImage: "arrow.left.arrow.right")
-                    }
-                }
-            }
-            Section {
-                NavigationLink { CompareProfilesScreen(first: profile) } label: { Label("Сравнить с другим профилем", systemImage: "square.on.square") }
-            }
             ProfileResearchSections(profile: profile)
-            if let error = library.errorMessage { Section { Text(error).foregroundStyle(.red) } }
+            if let error = library.errorMessage { Section { Text(ChineseText.value(error)).foregroundStyle(.red) } }
         }
         .carrierScreen()
         .navigationTitle("Профиль").navigationBarTitleDisplayMode(.inline)
@@ -284,17 +275,17 @@ struct HistoryScreen: View {
                     Text("Без привязки к SIM").tag("legacy")
                 }
             }
-            if let error = library.errorMessage { Text(error).foregroundStyle(.red) }
+            if let error = library.errorMessage { Text(ChineseText.value(error)).foregroundStyle(.red) }
             if library.history.isEmpty { ContentUnavailableView("Пока без операций", systemImage: "clock", description: Text("Для выбранного фильтра нет записей.")) }
             ForEach(library.history) { event in
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(event.title).font(.headline)
-                        Text(event.detail).font(.subheadline)
+                        Text(ChineseText.value(event.title)).font(.headline)
+                        Text(ChineseText.value(event.detail)).font(.subheadline)
                         Text(event.date, format: .dateTime.day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
                     }
                     if let context = event.context {
-                        Text(context.simLabel).font(.subheadline).foregroundStyle(.secondary)
+                        Text(ChineseText.value(context.simLabel)).font(.subheadline).foregroundStyle(.secondary)
                         ValueRow(title: "Было", value: package(context.previousID, context.previousVersion))
                         ValueRow(title: "Цель", value: package(context.targetID, context.targetVersion))
                         if let active = context.activeID { ValueRow(title: "При проверке", value: package(active, context.activeVersion ?? "")) }
@@ -304,15 +295,12 @@ struct HistoryScreen: View {
         }.carrierScreen().navigationTitle("История").toolbar(.visible, for: .navigationBar)
     }
     private func package(_ id: String, _ version: String) -> String {
-        id.replacingOccurrences(of: "com.apple.", with: "") + (version.isEmpty ? " · версию выберет iOS" : " · " + version)
+        id.replacingOccurrences(of: "com.apple.", with: "") + (version.isEmpty ? " · 版本由 iOS 选择" : " · " + version)
     }
 }
 
 struct GuideScreen: View {
     @EnvironmentObject private var model: AppModel
-    @ViewState<String> private var query = ""
-    private let entries: [APNEntry] = Bundle.main.url(forResource: "apn", withExtension: "json")
-        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([APNEntry].self, from: $0) } ?? []
     var body: some View {
         NavigationStack {
             List {
@@ -323,24 +311,7 @@ struct GuideScreen: View {
                     NavigationLink { HistoryScreen() } label: { Label("История операций", systemImage: "clock") }
                     NavigationLink { AboutScreen() } label: { Label("О приложении и лицензии", systemImage: "info.circle") }
                 }
-                ForEach(["Россия", "Беларусь"], id: \.self) { country in
-                    Section(country) {
-                        ForEach(entries.filter { $0.country == country && (query.isEmpty || $0.name.localizedStandardContains(query)) }, id: \.name) { entry in
-                            NavigationLink(entry.name) {
-                                List {
-                                    Section("APN и MMS") { Text(entry.details).textSelection(.enabled).font(.body.monospaced()) }
-                                    Section("Где вводить") {
-                                        Text("Настройки → Сотовая связь → нужная линия → Сотовая сеть передачи данных.")
-                                        Text("Раздел доступен, если операторский пакет разрешает ручное редактирование. Значения IMS/VoLTE/Wi-Fi Calling задаёт пакет.").foregroundStyle(.secondary)
-                                    }
-                                    Section { Text("Актуальные настройки можно уточнить у оператора.").font(.footnote) }
-                                }.carrierScreen().navigationTitle(entry.name)
-                            }
-                        }
-                    }
-                }
-                CreditsSection()
-            }.carrierScreen().navigationTitle("Помощь").searchable(text: $query, prompt: "Найти оператора")
+            }.carrierScreen().navigationTitle("Помощь")
         }
     }
 }
@@ -363,7 +334,7 @@ struct SetupGuide: View {
                 Text("На вкладке «Установка» выберите SIM и нажмите «Выбрать профиль». В каталоге откройте профиль и нажмите «Выбрать для установки». Загрузите пакеты, проверьте выбранные SIM и профиль, затем нажмите «Установить профиль». Не закрывайте приложение во время передачи.")
             }
             Section("4 · Проверка") {
-                Text("Перезагрузите iPhone вручную. Снова включите LocalDevVPN, откройте приложение и нажмите «Проверить установку».")
+                Text("Сразу после отправки оставьте LocalDevVPN включённым и нажмите «Проверить установку» — перезагружать iPhone заранее не нужно. Если iPhone пока сообщает прежний профиль, подождите немного и повторите проверку. Перезагрузите устройство только если профиль так и не переключился.")
             }
             Section("Возврат профиля") {
                 Text("На вкладке «Установка» выберите SIM и нажмите «Вернуться к штатному профилю». Нужны LocalDevVPN, Remote Pairing и загруженный каталог. После отправки сброса перезагрузите iPhone, включите VPN и нажмите «Проверить установку».")
@@ -395,3 +366,4 @@ struct AboutScreen: View {
         }.carrierScreen().navigationTitle("О приложении")
     }
 }
+

@@ -29,7 +29,7 @@ struct ConnectionFailure: LocalizedError {
         case .developerMode: return "Включите режим разработчика в Настройках → Конфиденциальность и безопасность, затем повторите подключение."
         case .transport, .timeout: return "Проверьте Wi-Fi и LocalDevVPN, доступ приложения к локальной сети и повторите подключение."
         case .secureConnection: return "Повторите подключение с включённым LocalDevVPN. Если ошибка сохраняется, проверьте pairing в настройках подключения."
-        case .service: return "Повторно прочитайте данные iPhone. Если профиль уже отправлен, сначала проверьте результат после перезагрузки."
+        case .service: return "重新读取 iPhone 信息。若已发送配置，请先检查当前启用的配置；只有仍未切换时才需要重启。"
         }
     }
     var needsPairing: Bool { reason == .missingPairing || reason == .invalidPairing || reason == .keychain }
@@ -52,3 +52,4 @@ struct ConnectionFailure: LocalizedError {
         return Self(reason: reason, operation: operation, code: code, subcode: subcode)
     }
 }
+
