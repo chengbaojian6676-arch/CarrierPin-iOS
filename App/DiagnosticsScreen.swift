@@ -18,17 +18,17 @@ struct DiagnosticsScreen: View {
         Group {
             List {
                 Section {
-                    ValueRow(title: "Линия передачи данных", value: network.radio.dataTechnology ?? "iOS не сообщает тип сети")
+                    ValueRow(title: ChineseText.value("Линия передачи данных"), value: ChineseText.value(network.radio.dataTechnology ?? "iOS не сообщает тип сети"))
                     if !network.radio.otherTechnologies.isEmpty {
-                        ValueRow(title: "Другие сотовые линии", value: network.radio.otherTechnologies.joined(separator: ", "))
+                        ValueRow(title: ChineseText.value("Другие сотовые линии"), value: network.radio.otherTechnologies.map(ChineseText.value).joined(separator: ", "))
                     }
-                    ValueRow(title: "Сетевой маршрут", value: network.route)
+                    ValueRow(title: ChineseText.value("Сетевой маршрут"), value: ChineseText.value(network.route))
                 } header: { Text("Сейчас на iPhone") } footer: {
                     Text("Данные iOS обновляются автоматически. Сетевой маршрут учитывает VPN; это не проверка доступа в интернет.")
                 }
                 Section {
-                    if direct.running { ProgressView(direct.phase) }
-                    else { Text(direct.phase).font(.subheadline).foregroundStyle(.secondary) }
+                    if direct.running { ProgressView(ChineseText.value(direct.phase)) }
+                    else { Text(ChineseText.value(direct.phase)).font(.subheadline).foregroundStyle(.secondary) }
                     Button { direct.refresh() } label: { Label("Обновить состояние", systemImage: "arrow.clockwise") }
                         .disabled(direct.waitingForCall)
                     if !direct.running {
@@ -44,7 +44,7 @@ struct DiagnosticsScreen: View {
                     if !values.isEmpty {
                         Section {
                             ForEach(values.filter { $0.status == .value }) { reading in
-                                ValueRow(title: reading.metric.title, value: reading.text)
+                                ValueRow(title: ChineseText.value(reading.metric.title), value: ChineseText.value(reading.text))
                             }
                             if !values.contains(where: { $0.status == .value }) {
                                 Text("Данные этой линии недоступны").foregroundStyle(.secondary)
@@ -52,11 +52,11 @@ struct DiagnosticsScreen: View {
                             if values.contains(where: { $0.status != .value }) {
                                 DisclosureGroup("Ответы iOS") {
                                     ForEach(values.filter { $0.status != .value }) { reading in
-                                        ValueRow(title: reading.metric.title, value: reading.text)
+                                        ValueRow(title: ChineseText.value(reading.metric.title), value: ChineseText.value(reading.text))
                                     }
                                 }
                             }
-                        } header: { Text(slot == 0 ? "Служба сотовой связи" : "SIM \(slot) · Текущее состояние") } footer: {
+                        } header: { Text(slot == 0 ? "蜂窝网络" : "SIM \(slot) · 当前状态") } footer: {
                             if let date = values.map(\.date).min() {
                                 Text("Прочитано: " + date.formatted(date: .omitted, time: .standard))
                             }
@@ -65,12 +65,12 @@ struct DiagnosticsScreen: View {
                 }
                 Section {
                     Picker("Проверка", selection: $selectedMode) {
-                        ForEach(DiagnosticMode.allCases) { Text($0.title).tag($0) }
+                        ForEach(DiagnosticMode.allCases) { Text(ChineseText.value($0.title)).tag($0) }
                     }.pickerStyle(.segmented).disabled(diagnostics.running)
-                    Text((diagnostics.running ? diagnostics.mode : selectedMode).instructions)
+                    Text(ChineseText.value((diagnostics.running ? diagnostics.mode : selectedMode).instructions))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if diagnostics.running {
-                        ProgressView(diagnostics.phase)
+                        ProgressView(ChineseText.value(diagnostics.phase))
                         Button { diagnostics.stop() } label: { Label("Остановить", systemImage: "stop.fill") }
                             .buttonStyle(CarrierActionStyle(prominent: false)).disabled(diagnostics.stopping)
                         if diagnostics.stats.commCenter > 0 {
@@ -81,19 +81,19 @@ struct DiagnosticsScreen: View {
                     } else {
                         Button { model.startDiagnostics(mode: selectedMode) } label: { Label("Собрать журнал", systemImage: "waveform.path.ecg") }
                             .buttonStyle(CarrierActionStyle()).disabled(model.busy || !model.hasPairing)
-                        if diagnostics.ended != nil { Text(diagnostics.phase).font(.subheadline).foregroundStyle(.secondary) }
+                        if diagnostics.ended != nil { Text(ChineseText.value(diagnostics.phase)).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if !model.hasPairing {
                         Text("Для чтения журнала добавьте pairing на вкладке «Установка» и включите LocalDevVPN.").font(.footnote).foregroundStyle(.secondary)
                     }
-                    if let error = diagnostics.error { Text(error).font(.footnote).foregroundStyle(.red) }
+                    if let error = diagnostics.error { Text(ChineseText.value(error)).font(.footnote).foregroundStyle(.red) }
                 } header: { Text("Журнал IMS и звонков") } footer: {
                     Text("Сбор новых событий до 90 секунд. Скрытые системой значения приложению недоступны.")
                 }
                 if diagnostics.ended != nil && diagnostics.stats.commCenter > 0 {
                     Section {
                         ForEach([DiagnosticMetric.imsVoice, .imsWiFi, .rsrp, .sinr, .sdpCodec]) { metric in
-                            ValueRow(title: metric.title, value: (diagnostics.stats.coverage[metric] ?? DiagnosticFieldCoverage()).status)
+                            ValueRow(title: ChineseText.value(metric.title), value: ChineseText.value((diagnostics.stats.coverage[metric] ?? DiagnosticFieldCoverage()).status))
                         }
                     } header: { Text("Доступность показателей") } footer: {
                         Text("«Скрыто iOS» означает, что скрыто именно значение этого поля. «Нет результата» — событие есть, но однозначный показатель не извлечён.")
@@ -161,7 +161,7 @@ struct DiagnosticsScreen: View {
         ForEach(metrics.filter { diagnostics.reading($0, slot: slot) != nil }) { metric in
             if let reading = diagnostics.reading(metric, slot: slot) {
                 VStack(alignment: .leading, spacing: 5) {
-                    ValueRow(title: metric.title, value: reading.value)
+                    ValueRow(title: ChineseText.value(metric.title), value: ChineseText.value(reading.value))
                     Text((reading.timestampIsReceipt ? "Получено: " : "Событие: ") + reading.date.formatted(date: .abbreviated, time: .standard))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }.padding(.vertical, 3)
@@ -169,3 +169,4 @@ struct DiagnosticsScreen: View {
         }
     }
 }
+

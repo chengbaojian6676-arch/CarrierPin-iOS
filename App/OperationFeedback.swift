@@ -6,8 +6,8 @@ struct OperationErrorContent: View {
     var body: some View {
         if let error = model.lastError {
             VStack(alignment: .leading, spacing: 12) {
-                Label(model.connectionFailure?.title ?? model.status, systemImage: "exclamationmark.circle").font(.headline)
-                Text(error).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                Label(ChineseText.value(model.connectionFailure?.title ?? model.status), systemImage: "exclamationmark.circle").font(.headline)
+                Text(ChineseText.value(error)).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                 if let issue = model.connectionFailure {
                     if issue.needsPairing, let openConnection {
                         Button("Настройки подключения", action: openConnection).disabled(model.busy)
@@ -15,7 +15,7 @@ struct OperationErrorContent: View {
                         Button("Повторить подключение") { model.connect() }.disabled(model.busy)
                     }
                     if let technical = issue.technical {
-                        DisclosureGroup("Технические сведения") { Text(technical).font(.caption.monospaced()) }
+                        DisclosureGroup("Технические сведения") { Text(ChineseText.value(technical)).font(.caption.monospaced()) }
                             .font(.subheadline)
                     }
                 }
@@ -41,7 +41,7 @@ struct CatalogProgressContent: View {
                 }
                 ProgressView(value: progress.fraction).progressViewStyle(.linear)
                     .accessibilityLabel("Загрузка пакетов")
-                Text(progress.expected.map { "\(bytes(progress.received)) из \(bytes($0))" } ?? "Скачано \(bytes(progress.received))")
+                Text(progress.expected.map { "\(bytes(progress.received)) / \(bytes($0))" } ?? "已下载 \(bytes(progress.received))")
                     .font(.subheadline).foregroundStyle(.secondary)
                 Button("Приостановить", action: cancel).buttonStyle(CarrierActionStyle(prominent: false))
             case .validating:
@@ -61,10 +61,11 @@ struct CatalogDownloadSection: View {
             Section { CatalogProgressContent(progress: progress, cancel: model.cancelCatalogDownload) }
         } else if model.downloadRetryAvailable {
             Section {
-                Text(model.downloadMessage ?? "Пакеты не загружены.").font(.subheadline)
+                Text(ChineseText.value(model.downloadMessage ?? "Пакеты не загружены.")).font(.subheadline)
                 Button(model.downloadCanResume ? "Продолжить загрузку" : "Загрузить заново", action: model.downloadCatalog).disabled(model.busy)
                 if model.downloadCanResume { Button("Начать с начала", action: model.restartCatalogDownload).disabled(model.busy) }
             } footer: { Text(model.downloadCanResume ? "Если сохранённые данные больше недоступны, загрузка начнётся с начала." : "Продолжить эту попытку нельзя. Пакеты будут загружены заново.") }
         }
     }
 }
+

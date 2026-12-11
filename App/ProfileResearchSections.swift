@@ -31,13 +31,13 @@ struct ProfileResearchSections: View {
             }
             ForEach(notes) { note in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(note.operatorNames).font(.headline)
-                    Text(note.summary ?? note.reason)
-                    ForEach(note.limitations, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                    Text(ChineseText.value(note.operatorNames)).font(.headline)
+                    Text(ChineseText.value(note.summary ?? note.reason))
+                    ForEach(note.limitations, id: \.self) { Text(ChineseText.value($0)).foregroundStyle(.secondary) }
                 }.font(.subheadline).padding(.vertical, 4)
             }
             ForEach(research.blockers(for: profile, hardware: model.device?.hardware), id: \.self) { blocker in
-                Label(blocker, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
+                Label(ChineseText.value(blocker), systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
             }
             if model.device == nil {
                 Text("Подключите iPhone, чтобы уточнить совместимость.").font(.footnote).foregroundStyle(.secondary)
@@ -48,8 +48,8 @@ struct ProfileResearchSections: View {
             DisclosureGroup("Все настройки") {
                 ForEach(research.rows(for: profile, hardware: model.device?.hardware)) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.title).font(.subheadline)
-                        Text(row.value).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(ChineseText.value(row.title)).font(.subheadline)
+                        Text(ChineseText.value(row.value)).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
                 if research.rows(for: profile, hardware: model.device?.hardware).isEmpty {
@@ -68,3 +68,4 @@ struct ProfileResearchSections: View {
         }
     }
 }
+

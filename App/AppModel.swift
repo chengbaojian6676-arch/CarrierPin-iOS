@@ -30,7 +30,7 @@ final class AppModel: ObservableObject {
     private let worker = DispatchQueue(label: "dev.carrierselector.transport", qos: .userInitiated)
     @Published private(set) var device: DeviceSnapshot?
     @Published private(set) var busy = false
-    @Published private(set) var status = "Подключите свой iPhone"
+    @Published private(set) var status = "连接 iPhone"
     @Published private(set) var lastError: String?
     @Published private(set) var receipt: InstallReceipt?
     @Published private(set) var receiptUnreadable = false
@@ -38,6 +38,7 @@ final class AppModel: ObservableObject {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @Published private(set) var selectedLineID: String?
     var selectedLine: SIMLine? { device?.lines.first(where: { $0.id == selectedLineID }) }
+    @Published private(set) var simInstallPlan = SIMInstallPlan.load()
     private let receiptURL: URL
 
     private init() {
@@ -51,32 +52,32 @@ final class AppModel: ObservableObject {
             do { receipt = try JSONDecoder().decode(InstallReceipt.self, from: Data(contentsOf: receiptURL)) }
             catch { receiptUnreadable = true; lastError = "Не удалось прочитать состояние предыдущей установки. Новая отправка заблокирована." }
         }
-        if receipt != nil { status = "Ожидается проверка активного профиля" }
+        if receipt != nil { status = ChineseText.value("Ожидается проверка активного профиля") }
         downloadCanResume = resumeStore.load(url: CatalogStore.archiveURL, digest: CatalogStore.digest) != nil
         if downloadCanResume { downloadRetryAvailable = true; downloadMessage = "Есть незавершённая загрузка пакетов." }
         draft = draftStore.load()
         selectedProfile = draft.profile(in: catalog.profiles)
         if draft.profilePath != nil && selectedProfile == nil {
-            selectionNotice = "Сохранённый профиль больше не найден в каталоге. Выберите другой."
+            selectionNotice = ChineseText.value("Сохранённый профиль больше не найден в каталоге. Выберите другой.")
         }
     }
     static func hash(_ text: String) -> String { SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined() }
     private func begin(_ message: String, keepsBackgroundTime: Bool = true) -> Bool {
         guard !busy else { return false }
-        busy = true; status = message; lastError = nil; connectionFailure = nil
+        busy = true; status = ChineseText.value(message); lastError = nil; connectionFailure = nil
         downloadRetryAvailable = false
         if keepsBackgroundTime { backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Carrier operation") }
         return true
     }
     private func finish(_ message: String, error: Error? = nil) {
-        busy = false; status = message; lastError = error?.localizedDescription
+        busy = false; status = ChineseText.value(message); lastError = error.map { ChineseText.value($0.localizedDescription) }
         connectionFailure = error as? ConnectionFailure
         if backgroundTask != .invalid { UIApplication.shared.endBackgroundTask(backgroundTask); backgroundTask = .invalid }
     }
     func pairingChanged() {
         device = nil; selectedLineID = nil; verifiedReceipt = nil; verification = nil
         hasPairing = PairingStore.exists
-        status = hasPairing ? "Pairing сохранён. Включите LocalDevVPN." : "Создайте или импортируйте Remote Pairing."
+        status = ChineseText.value(hasPairing ? "Pairing сохранён. Включите LocalDevVPN." : "Создайте или импортируйте Remote Pairing.")
         lastError = nil; connectionFailure = nil
     }
     func startAutomaticPairing() {
@@ -96,23 +97,47 @@ final class AppModel: ObservableObject {
     }
     private func adopt(_ snapshot: DeviceSnapshot) {
         device = snapshot
+        simInstallPlan.bind(to: snapshot)
+        simInstallPlan.save()
         selectionNotice = nil
         if let receipt {
             let lines = snapshot.lines.filter { receipt.matches(device: snapshot, line: $0) }
             selectedLineID = lines.count == 1 ? lines.first?.id : nil
-        } else if draft.deviceHash != nil {
+            selectedProfile = lines.first.flatMap { simInstallPlan.profile(for: $0, device: snapshot, catalog: catalog.profiles) }
+        } else if simInstallPlan.isEmpty, draft.deviceHash != nil {
             selectedLineID = draft.lineID(on: snapshot)
-            if selectedLineID == nil { selectionNotice = "Сохранённая SIM не найдена на этом iPhone. Выберите линию заново." }
-        } else {
+            selectedProfile = draft.profile(in: catalog.profiles)
+            if let line = selectedLine, let profile = selectedProfile {
+                simInstallPlan.select(profile, for: line, device: snapshot)
+                simInstallPlan.save()
+            }
+            if selectedLineID == nil { selectionNotice = ChineseText.value("Сохранённая SIM не найдена на этом iPhone. Выберите линию заново.") }
+        } else if simInstallPlan.isEmpty {
             selectedLineID = snapshot.lines.first?.id
+            selectedProfile = selectedLine.flatMap { simInstallPlan.profile(for: $0, device: snapshot, catalog: catalog.profiles) }
             saveDraft()
+        } else if let nextLine = simInstallPlan.nextLine(in: snapshot) {
+            selectedLineID = nextLine.id
+            selectedProfile = simInstallPlan.profile(for: nextLine, device: snapshot, catalog: catalog.profiles)
+        } else {
+            selectedLineID = nil
+            selectedProfile = nil
         }
     }
     func selectLine(_ id: String) {
         guard !busy, let device, let line = device.lines.first(where: { $0.id == id }) else { return }
         selectedLineID = line.id
+        selectedProfile = simInstallPlan.profile(for: line, device: device, catalog: catalog.profiles)
         selectionNotice = nil
         saveDraft()
+    }
+    func plannedProfile(for line: SIMLine) -> CarrierProfile? {
+        guard let device else { return nil }
+        return simInstallPlan.profile(for: line, device: device, catalog: catalog.profiles)
+    }
+    func isSIMConfirmed(_ line: SIMLine) -> Bool {
+        guard let device else { return false }
+        return simInstallPlan.isConfirmed(line, device: device)
     }
     private func saveDraft() {
         draft.profilePath = selectedProfile?.path
@@ -139,14 +164,21 @@ final class AppModel: ObservableObject {
                     if result?.confirmed == true {
                         self.receipt = nil
                         self.verifiedReceipt = pending
-                        self.selectedProfile = nil
+                        if let pending { self.simInstallPlan.confirm(pending) }
+                        self.simInstallPlan.save()
+                        if let nextLine = self.simInstallPlan.nextLine(in: snapshot, after: pending) {
+                            self.selectedLineID = nextLine.id
+                            self.selectedProfile = self.simInstallPlan.profile(for: nextLine, device: snapshot, catalog: self.catalog.profiles)
+                        } else {
+                            self.selectedProfile = nil
+                        }
                         self.saveDraft()
                         self.events.send(OperationEvent(title: pending?.targetID ?? "Профиль", detail: pending?.isRestore == true ? "Штатный оператор активен после сброса" : "Активный профиль и версия подтверждены", date: Date(), context: pending.map { OperationContext(receipt: $0, line: result?.active, active: result?.active) }))
                     } else if let result {
-                        let active = result.active.map { " · активен \($0.bundleID) \($0.version)" } ?? ""
+                        let active = result.active.map { " · 当前启用 \($0.bundleID) \($0.version)" } ?? ""
                         self.events.send(OperationEvent(title: pending?.targetID ?? "Проверка", detail: result.title + active, date: Date(), context: pending.map { OperationContext(receipt: $0, line: result.active, active: result.active) }))
                     }
-                    self.finish(result?.title ?? "iPhone подключён · данные прочитаны")
+                    self.finish(ChineseText.value(result?.title ?? "iPhone подключён · данные прочитаны"))
                     completion?(.success(snapshot))
                 }
             } catch {
@@ -271,7 +303,7 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.downloadID == id, self.downloadProgress?.phase != .cancelling else { return }
                 self.downloadProgress = progress
-                self.status = progress.phase == .validating ? "Проверка загруженных пакетов…" : "Загрузка пакетов…"
+                self.status = ChineseText.value(progress.phase == .validating ? "Проверка загруженных пакетов…" : "Загрузка пакетов…")
             }
         }, resumeDataReceived: { data in
             resumeStore.save(data, url: CatalogStore.archiveURL, digest: CatalogStore.digest)
@@ -286,7 +318,7 @@ final class AppModel: ObservableObject {
                     completion?(.success(()))
                 case .failure(let error):
                     self.downloadRetryAvailable = true
-                    self.downloadMessage = error is CancellationError ? (self.downloadCanResume ? "Загрузка приостановлена." : "Загрузка остановлена. Продолжение недоступно.") : "Пакеты не загружены. " + error.localizedDescription
+                    self.downloadMessage = ChineseText.value(error is CancellationError ? (self.downloadCanResume ? "Загрузка приостановлена." : "Загрузка остановлена. Продолжение недоступно.") : "Пакеты не загружены. ") + (error is CancellationError ? "" : ChineseText.value(error.localizedDescription))
                     if error is CancellationError { self.finish(self.downloadCanResume ? "Загрузка приостановлена" : "Загрузка остановлена") }
                     else { self.finish("Не удалось загрузить пакеты", error: error) }
                     completion?(.failure(error))
@@ -304,7 +336,7 @@ final class AppModel: ObservableObject {
     func cancelCatalogDownload() {
         guard downloader?.cancel() == true else { return }
         downloadProgress?.phase = .cancelling
-        status = "Остановка загрузки…"
+        status = ChineseText.value("Остановка загрузки…")
     }
     func startDiagnostics(mode: DiagnosticMode = .registration) {
         guard hasPairing, begin("Подключение диагностики…", keepsBackgroundTime: false) else { return }
@@ -437,6 +469,10 @@ final class AppModel: ObservableObject {
     }
     func choose(_ profile: CarrierProfile) {
         selectedProfile = profile
+        if let device, let line = selectedLine {
+            simInstallPlan.select(profile, for: line, device: device)
+            simInstallPlan.save()
+        }
         verifiedReceipt = nil
         saveDraft()
         showInstallation()
@@ -447,6 +483,13 @@ final class AppModel: ObservableObject {
         guard let device else { return "Подключите iPhone, чтобы выбрать SIM." }
         guard catalog.supports(device) else { return "Для этой модели iPhone нет пакетов в каталоге." }
         guard let line = selectedLine, line.selector != nil else { return "Не удалось прочитать данные SIM. Обновите подключение." }
+        if simInstallPlan.isConfirmed(line, device: device) {
+            return "这张 SIM 卡的配置已经确认。若要重新安装，请先选择新的运营商配置。"
+        }
+        if let nextLine = simInstallPlan.nextLine(in: device), nextLine.id != line.id {
+            let position = (device.lines.firstIndex(where: { $0.id == nextLine.id }) ?? 0) + 1
+            return "请先完成 SIM \(position) 的配置并确认结果，再继续下一张 SIM。"
+        }
         guard let profile = selectedProfile else { return "Выберите профиль из каталога." }
         guard profile.compatibility(hardware: device.hardware, product: device.product) != 50 else { return "Выберите другой профиль: этот не подходит модели iPhone." }
         guard profile.identifier != line.bundleID || profile.version != line.version else { return "Этот профиль уже активен на выбранной SIM." }
@@ -523,3 +566,4 @@ final class AppModel: ObservableObject {
     }
 
 }
+

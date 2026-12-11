@@ -63,7 +63,7 @@ struct ConnectionScreen: View {
                             .disabled(model.busy || model.receipt != nil)
                     }
                 }
-                if let error = library.errorMessage { Section { Text(error).font(.footnote).foregroundStyle(.red) } }
+                if let error = library.errorMessage { Section { Text(ChineseText.value(error)).font(.footnote).foregroundStyle(.red) } }
                 CreditsSection()
             }
             .carrierScreen()
@@ -83,7 +83,7 @@ struct ConnectionScreen: View {
             }
             .alert("Pairing-файл", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
                 Button("Понятно", role: .cancel) { importError = nil }
-            } message: { Text(importError ?? "") }
+            } message: { Text(ChineseText.value(importError ?? "")) }
             .alert("Удалить pairing?", isPresented: $deletingPairing) {
                 Button("Удалить", role: .destructive) {
                     do { try PairingStore.delete(); model.pairingChanged() }
@@ -115,8 +115,8 @@ struct AutomaticPairingView: View {
     var body: some View {
         if coordinator.running {
             VStack(alignment: .leading, spacing: 12) {
-                ProgressView(coordinator.phase).font(.subheadline)
-                Text("Выберите «\(coordinator.hostName)» в Настройках → Конфиденциальность и безопасность → Режим разработчика. Подтвердите код в системном окне.")
+                ProgressView(ChineseText.value(coordinator.phase)).font(.subheadline)
+                Text("请在“设置”→“隐私与安全性”→“开发者模式”中选择“\(coordinator.hostName)”，并在系统窗口中确认代码。")
                     .font(.footnote).foregroundStyle(.secondary)
                 if let pin = coordinator.pin {
                     Text(pin).font(.system(.largeTitle, design: .monospaced).bold()).tracking(6)
@@ -127,7 +127,7 @@ struct AutomaticPairingView: View {
                     Text("Код также отображается в системной карточке фоновой задачи. Если карточки нет, вернитесь сюда, скопируйте код и введите его в Настройках.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if let notice = coordinator.backgroundNotice { Text(notice).font(.footnote).foregroundStyle(.orange) }
+                if let notice = coordinator.backgroundNotice { Text(ChineseText.value(notice)).font(.footnote).foregroundStyle(.orange) }
                 Button("Отменить сопряжение", role: .cancel) { coordinator.cancel() }
             }.padding(.vertical, 8)
         }
@@ -174,7 +174,7 @@ struct ProfilesScreen: View {
                     Text("Откройте профиль, посмотрите его настройки и нажмите «Выбрать для установки».")
                         .font(.subheadline).foregroundStyle(.secondary)
                     if let line = model.selectedLine {
-                        Label("Для \(line.name) · \(line.maskedIdentity)", systemImage: "simcard").font(.subheadline)
+                        Label("SIM 卡 · \(line.maskedIdentity)", systemImage: "simcard").font(.subheadline)
                     } else {
                         Button("Подключить iPhone для подбора по модели") { model.showInstallation() }
                     }
@@ -190,7 +190,7 @@ struct ProfilesScreen: View {
                     }
                     if model.catalog.researchError != nil { Text("Не удалось загрузить описания профилей.").foregroundStyle(.orange) }
                 }
-                Section("\(filtered.count) профилей") {
+                Section("\(filtered.count) 个配置") {
                     ForEach(filtered) { profile in
                         NavigationLink { ProfileDetail(profile: profile) } label: {
                             ProfileCatalogRow(profile: profile,
@@ -253,7 +253,7 @@ struct ProfileDetail: View {
                 NavigationLink { CompareProfilesScreen(first: profile) } label: { Label("Сравнить с другим профилем", systemImage: "square.on.square") }
             }
             ProfileResearchSections(profile: profile)
-            if let error = library.errorMessage { Section { Text(error).foregroundStyle(.red) } }
+            if let error = library.errorMessage { Section { Text(ChineseText.value(error)).foregroundStyle(.red) } }
         }
         .carrierScreen()
         .navigationTitle("Профиль").navigationBarTitleDisplayMode(.inline)
@@ -284,17 +284,17 @@ struct HistoryScreen: View {
                     Text("Без привязки к SIM").tag("legacy")
                 }
             }
-            if let error = library.errorMessage { Text(error).foregroundStyle(.red) }
+            if let error = library.errorMessage { Text(ChineseText.value(error)).foregroundStyle(.red) }
             if library.history.isEmpty { ContentUnavailableView("Пока без операций", systemImage: "clock", description: Text("Для выбранного фильтра нет записей.")) }
             ForEach(library.history) { event in
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(event.title).font(.headline)
-                        Text(event.detail).font(.subheadline)
+                        Text(ChineseText.value(event.title)).font(.headline)
+                        Text(ChineseText.value(event.detail)).font(.subheadline)
                         Text(event.date, format: .dateTime.day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
                     }
                     if let context = event.context {
-                        Text(context.simLabel).font(.subheadline).foregroundStyle(.secondary)
+                        Text(ChineseText.value(context.simLabel)).font(.subheadline).foregroundStyle(.secondary)
                         ValueRow(title: "Было", value: package(context.previousID, context.previousVersion))
                         ValueRow(title: "Цель", value: package(context.targetID, context.targetVersion))
                         if let active = context.activeID { ValueRow(title: "При проверке", value: package(active, context.activeVersion ?? "")) }
@@ -304,7 +304,7 @@ struct HistoryScreen: View {
         }.carrierScreen().navigationTitle("История").toolbar(.visible, for: .navigationBar)
     }
     private func package(_ id: String, _ version: String) -> String {
-        id.replacingOccurrences(of: "com.apple.", with: "") + (version.isEmpty ? " · версию выберет iOS" : " · " + version)
+        id.replacingOccurrences(of: "com.apple.", with: "") + (version.isEmpty ? " · 版本由 iOS 选择" : " · " + version)
     }
 }
 
@@ -395,3 +395,4 @@ struct AboutScreen: View {
         }.carrierScreen().navigationTitle("О приложении")
     }
 }
+

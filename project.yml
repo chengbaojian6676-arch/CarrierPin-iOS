@@ -49,14 +49,15 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: CarrierSelector
+        CFBundleDisplayName: 运营商配置助手
+        CFBundleLocalizations: [zh-Hans]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).pairing.*"]
         UIBackgroundModes: [processing]
         NSBonjourServices: [_remotepairing-pairable-host._tcp]
         UILaunchScreen: {}
-        NSLocalNetworkUsageDescription: Подключение к вашему iPhone через LocalDevVPN для чтения SIM и установки операторских профилей.
+        NSLocalNetworkUsageDescription: 通过 LocalDevVPN 连接 iPhone，以读取 SIM 卡并安装运营商配置。
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
@@ -70,3 +71,4 @@ schemes:
     build:
       targets:
         CarrierSelector: all
+

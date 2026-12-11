@@ -64,16 +64,16 @@ final class DiagnosticsModel: ObservableObject {
     }
     var report: String {
         ["CarrierSelector " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""),
-         deviceDescription ?? "Устройство не прочитано", phase,
-         "Всего событий: \(stats.total)", "CommCenter: \(stats.commCenter)",
-         "Скрытые значения: \(stats.redacted)", "Распознано событий: \(stats.parsed)",
-         "Без корректной даты: \(stats.invalidTimestamps)", "Режим: \(mode.rawValue)",
-         "Переподключений: \(stats.reconnectAttempts)",
-         "Поля: " + Set(readings.values.map { $0.metric.rawValue }).sorted().joined(separator: ", "),
-         "Состояние полей (упоминаний / скрыто / распознано):",
+         deviceDescription ?? "尚未读取设备", ChineseText.value(phase),
+         "事件总数：\(stats.total)", "CommCenter 事件：\(stats.commCenter)",
+         "隐藏值：\(stats.redacted)", "已识别事件：\(stats.parsed)",
+         "无有效时间戳：\(stats.invalidTimestamps)", "模式：\(ChineseText.value(mode.title))",
+         "重新连接次数：\(stats.reconnectAttempts)",
+         "指标：" + Set(readings.values.map { ChineseText.value($0.metric.title) }).sorted().joined(separator: ", "),
+         "指标状态（出现 / 隐藏 / 已识别）：",
          DiagnosticMetric.allCases.map { metric in
              let value = stats.coverage[metric] ?? DiagnosticFieldCoverage()
-             return "\(metric.rawValue): \(value.seen) / \(value.redacted) / \(value.decoded)"
+             return "\(ChineseText.value(metric.title))：\(value.seen) / \(value.redacted) / \(value.decoded)"
          }.joined(separator: "\n")].joined(separator: "\n")
     }
     func reading(_ metric: DiagnosticMetric, slot: String) -> DiagnosticReading? { readings[slot + "." + metric.rawValue] }
@@ -82,3 +82,4 @@ final class DiagnosticsModel: ObservableObject {
         return ["kOne", "kTwo", DiagnosticParser.general].filter { known.contains($0) }
     }
 }
+

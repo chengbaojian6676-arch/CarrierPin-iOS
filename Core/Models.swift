@@ -15,7 +15,7 @@ struct SIMLine: Identifiable, Equatable {
     var mcc: String = ""
     var mnc: String = ""
     var selector: String? { try? SIMIdentity.selector(imsi: imsi, iccid: iccid) }
-    var maskedIdentity: String { iccid.isEmpty ? "Идентификатор недоступен" : "SIM •••• " + iccid.suffix(4) }
+    var maskedIdentity: String { iccid.isEmpty ? "SIM 卡标识不可用" : "SIM •••• " + iccid.suffix(4) }
 }
 
 enum SIMIdentity {
@@ -73,7 +73,7 @@ struct DeviceSnapshot {
                 else { imsi = ""; iccid = "" }
             }
             return SIMLine(id: slot.isEmpty ? "line-\(index)" : slot,
-                           name: text(row, "CFBundleName").isEmpty ? "Линия \(index + 1)" : text(row, "CFBundleName"),
+                           name: "SIM \(index + 1)",
                            imsi: imsi, iccid: iccid,
                            bundleID: text(row, "CFBundleIdentifier"), version: text(row, "CFBundleVersion"),
                            mcc: text(row, "MCC"), mnc: text(row, "MNC"))
@@ -113,3 +113,4 @@ struct APNEntry: Codable {
     let country: String
     let details: String
 }
+

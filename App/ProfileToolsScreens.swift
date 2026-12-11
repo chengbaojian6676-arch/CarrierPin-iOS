@@ -7,7 +7,7 @@ struct CurrentProfileScreen: View {
             if let line = model.selectedLine {
                 let exact = ProfileCatalogLookup.exact(identifier: line.bundleID, version: line.version, device: model.device, profiles: model.catalog.profiles)
                 let versions = ProfileCatalogLookup.versions(identifier: line.bundleID, device: model.device, profiles: model.catalog.profiles)
-                Section("Активен на \(line.maskedIdentity)") {
+                Section("当前启用于 \(line.maskedIdentity)") {
                     ValueRow(title: "Пакет", value: line.bundleID.replacingOccurrences(of: "com.apple.", with: ""))
                     ValueRow(title: "Версия", value: line.version)
                     if let profile = exact.first {
@@ -115,3 +115,4 @@ struct OperatorFilterPicker: View {
         }
     }
 }
+

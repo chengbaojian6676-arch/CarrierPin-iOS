@@ -44,9 +44,8 @@ struct DirectTelephonyReading: Identifiable {
         }
     }
     var reportLine: String {
-        var result = "\(id): \(status.rawValue)"
-        if let value { result += "=\(value)" }
-        if let code { result += "; code=\(code); domain=\(domain ?? "other")" }
+        var result = "SIM \(slot + 1) · \(ChineseText.value(metric.title))：\(ChineseText.value(text))"
+        if let code { result += "；错误码 \(code)（\(domain ?? "other")）" }
         return result
     }
     static func decode(_ raw: [[String: Any]]) -> [Self] {
@@ -74,3 +73,4 @@ final class DirectTelephonyCancellation: @unchecked Sendable {
     var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
     func cancel() { lock.lock(); stopped = true; lock.unlock() }
 }
+

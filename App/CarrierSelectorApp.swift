@@ -17,9 +17,11 @@ struct CarrierSelectorApp: App {
                 GuideScreen().tabItem { Label("Помощь", systemImage: "questionmark.circle") }.tag(AppTab.help)
             }
             .tint(CarrierStyle.accent)
+            .environment(\.locale, Locale(identifier: "zh-Hans"))
             .environmentObject(model)
             .environmentObject(library)
             .onReceive(model.events) { event in library.record(event) }
         }
     }
 }
+

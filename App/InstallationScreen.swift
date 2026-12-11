@@ -20,7 +20,7 @@ struct InstallationScreen: View {
                     Section { OperationErrorContent(openConnection: { connection = true }) }
                 }
                 if let notice = model.selectionNotice {
-                    Section { Label(notice, systemImage: "info.circle").font(.subheadline) }
+                    Section { Label(ChineseText.value(notice), systemImage: "info.circle").font(.subheadline) }
                 }
                 if model.receiptUnreadable {
                     Section {
@@ -76,7 +76,7 @@ struct InstallationScreen: View {
                 }
                 Button("Отмена", role: .cancel) { }
             } message: {
-                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), версия \(model.selectedProfile?.version ?? ""). Связь может временно прерваться. После отправки дождитесь применения и проверьте активный профиль.")
+                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), 版本 \(model.selectedProfile?.version ?? ""). 蜂窝网络可能暂时中断。发送后请等待配置生效并确认当前配置。")
             }
 
         }
@@ -137,18 +137,33 @@ struct InstallationScreen: View {
     private var selection: some View {
         Group {
             Section {
-                StepHeading(number: "1", title: "Выберите SIM", detail: "Профиль изменится только для этой линии.")
+                StepHeading(number: "1", title: (model.device?.lines.count ?? 0) > 1 ? "选择 SIM 卡和运营商配置" : "选择 SIM 卡", detail: (model.device?.lines.count ?? 0) > 1 ? "按 SIM 1 → SIM 2 的顺序安装。每次确认当前配置生效后，再继续下一张。" : "配置只会应用到所选 SIM 卡。")
                 if let device = model.device, !device.lines.isEmpty {
-                    Picker("SIM", selection: Binding(get: { model.selectedLine?.id ?? "" }, set: { model.selectLine($0) })) {
-                        if model.selectedLine == nil { Text("Выберите SIM").tag("") }
-                        ForEach(device.lines) { line in Text("\(line.name) · \(line.maskedIdentity)").tag(line.id) }
-                    }.disabled(model.busy)
+                    ForEach(device.lines.indices, id: \.self) { index in
+                        let line = device.lines[index]
+                        let profile = model.plannedProfile(for: line)
+                        let confirmed = model.isSIMConfirmed(line)
+                        Button { model.selectLine(line.id) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: confirmed ? "checkmark.circle.fill" : (model.selectedLine?.id == line.id ? "largecircle.fill.circle" : "circle"))
+                                    .font(.title3).foregroundStyle(confirmed ? .green : CarrierStyle.accent)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(verbatim: "SIM \(index + 1)").font(.headline).foregroundStyle(.primary)
+                                    Text(line.maskedIdentity).font(.caption).foregroundStyle(.secondary)
+                                    Text(confirmed ? "已确认生效" : (profile.map { "\($0.displayName) · \($0.version)" } ?? "尚未选择运营商配置"))
+                                        .font(.subheadline).foregroundStyle(confirmed ? .green : .secondary)
+                                }
+                                Spacer(minLength: 0)
+                                if model.selectedLine?.id == line.id { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
+                            }.contentShape(Rectangle()).padding(.vertical, 6)
+                        }.buttonStyle(.plain).disabled(model.busy || model.receipt != nil)
+                    }
                 } else {
-                    Text("SIM не найдены. Включите нужную линию в настройках сотовой связи и обновите данные.")
+                    Text("未找到 SIM 卡。请在蜂窝网络设置中启用 SIM 卡，然后重新读取。")
                 }
             }
             Section {
-                StepHeading(number: "2", title: "Выберите профиль", detail: "В каталоге можно посмотреть настройки и подборку для российских операторов.")
+                StepHeading(number: "2", title: model.selectedLine.map { "为 \($0.name) 选择配置" } ?? "选择运营商配置", detail: "先选好每张 SIM 的配置，再按顺序逐张安装和确认。")
                 if let profile = model.selectedProfile {
                     NavigationLink { ProfileDetail(profile: profile) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -170,11 +185,11 @@ struct InstallationScreen: View {
             }
             if model.selectedProfile != nil {
                 Section {
-                    StepHeading(number: "3", title: "Установите и проверьте", detail: "Оставьте LocalDevVPN включённым. После отправки дождитесь применения профиля.")
+                    StepHeading(number: "3", title: "安装并确认", detail: "保持 LocalDevVPN 开启。每次只安装一张 SIM；确认配置已生效后，应用会切换到下一张。")
                     if let blocker = model.installationBlocker {
-                        Text(blocker).font(.subheadline).foregroundStyle(.secondary)
+                        Text(ChineseText.value(blocker)).font(.subheadline).foregroundStyle(.secondary)
                     }
-                } footer: { Text("После отправки здесь появится кнопка «Проверить установку».") }
+                } footer: { Text("发送后，请点击下方“检查安装”。确认 SIM 1 成功后，继续处理 SIM 2。") }
             }
         }
     }
@@ -182,20 +197,20 @@ struct InstallationScreen: View {
     private func verification(_ pending: InstallReceipt) -> some View {
         Section {
             if let result = model.verification {
-                Label(result.title, systemImage: "exclamationmark.circle").font(.title3.bold())
-                Text(result.guidance).font(.subheadline).foregroundStyle(.secondary)
+                Label(ChineseText.value(result.title), systemImage: "exclamationmark.circle").font(.title3.bold())
+                Text(ChineseText.value(result.guidance)).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "3", title: "等待配置应用", detail: "发送成功不代表配置已经激活。请稍后重新读取 SIM 并检查实际生效版本。")
-                Text("保持 LocalDevVPN 连接。等待后点击下方‘检查安装’；只有读取到目标配置和版本，才会解除下一次安装限制。")
+                StepHeading(number: "3", title: "等待配置生效", detail: "发送成功不代表配置已经启用。稍后重新读取 SIM，并检查实际生效的配置和版本。")
+                Text("保持 LocalDevVPN 连接。稍后点击下方“检查安装”。只有确认目标配置和版本已生效，才能继续安装下一张 SIM。")
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
-            ValueRow(title: "Ожидали", value: profileTitle(pending.targetID, version: pending.targetVersion))
+            ValueRow(title: "目标配置", value: profileTitle(pending.targetID, version: pending.targetVersion))
             if let result = model.verification {
                 if let line = result.active {
-                    ValueRow(title: "Активен", value: profileTitle(line.bundleID, version: line.version))
+                    ValueRow(title: "当前配置", value: profileTitle(line.bundleID, version: line.version))
                     Text(line.maskedIdentity).font(.subheadline).foregroundStyle(.secondary)
                 }
-                Text("Прочитано: " + result.checkedAt.formatted(date: .abbreviated, time: .shortened))
+                Text("读取时间：" + result.checkedAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary)
                 if model.canRestoreStock {
                     NavigationLink { RestoreProfileScreen() } label: {
@@ -207,7 +222,7 @@ struct InstallationScreen: View {
                 Button("Восстановить подключение") { connection = true }
             }
         } footer: {
-            Text("Новая установка доступна после подтверждения результата. Если связь ухудшилась, используйте доступный возврат к штатному профилю.")
+            Text("确认结果后才能继续安装下一张 SIM。如果信号或服务异常，可恢复该 SIM 的运营商原始配置。")
         }
     }
 }
@@ -219,7 +234,7 @@ struct StepHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label { Text(title) } icon: { Text(number).font(.subheadline.bold()) }
-                .font(.title3.bold()).accessibilityLabel("Шаг \(number). \(title)")
+                .font(.title3.bold()).accessibilityLabel("第 \(number) 步：\(title)")
             Text(detail).font(.subheadline).foregroundStyle(.secondary)
         }.padding(.vertical, 6)
     }
@@ -265,7 +280,7 @@ struct RestoreProfileScreen: View {
             .alert("Вернуть штатный профиль?", isPresented: $confirm) {
                 Button("Сбросить", role: .destructive) { model.restoreStock(); dismiss() }
                 Button("Отмена", role: .cancel) { }
-            } message: { Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.stockProfile?.bundleName ?? ""). Связь может временно прерваться.") }
+            } message: { Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.stockProfile?.bundleName ?? "")。蜂窝网络连接可能会暂时中断。") }
     }
 }
 
@@ -312,3 +327,4 @@ struct ConnectionStatusSection: View {
         }
     }
 }
+
