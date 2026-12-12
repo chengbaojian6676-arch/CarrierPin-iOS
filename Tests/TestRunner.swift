@@ -113,6 +113,15 @@ struct TestRunner {
         check(!research.isCandidate(hungary, operator: .mts, hardware: nil), "Hungary not recommended for MTS")
         check(research.isCandidate(hungary, operator: .beeline, hardware: nil), "Hungary candidate for Beeline")
         check(research.isCandidate(ukraine, operator: .t2, hardware: nil) && !research.isCandidate(ukraine, operator: .mts, hardware: nil), "MTS Ukraine is not inferred as MTS Russia")
+        let singtel73 = profiles.first { $0.path == "ios2721-v63/SingTel_sg.bundle" }!
+        let carrierLab73 = profiles.first { $0.path == "ios2721-v63/CarrierLab.bundle" }!
+        let singtelV64 = research.settings(for: singtel73, hardware: "V64AP").first!
+        let carrierLabV64 = research.settings(for: carrierLab73, hardware: "V64AP").first!
+        let expectedPNR = (220...229).map { "+447937985\\($0)" }
+        check(singtel73.version == "73.0" && carrierLab73.version == "73.0", "same-version Singtel and CarrierLab 73.0 source profiles")
+        check(singtelV64.boards == ["V64"] && singtelV64.registration == expectedPNR, "Singtel V64 PNR gateway list verified in catalog metadata")
+        check(carrierLabV64.boards == ["V64"] && carrierLabV64.registration.isEmpty, "CarrierLab V64 73.0 has no PNR gateway in source metadata")
+        check(carrierLabV64.fiveGSwitch == true, "CarrierLab 5G switch metadata retained")
         let future = CarrierProfile(path: vodafone.path, name: vodafone.name, identifier: vodafone.identifier, version: "99.0", supported: [], overrides: [])
         check(!research.isCandidate(future, operator: .mts, hardware: nil), "future versions need new evidence")
         let turkey = profiles.first { $0.identifier == "com.apple.Vodafone_tr" }!
@@ -159,6 +168,35 @@ struct TestRunner {
             check((modified["SupportedSIMs"] as? [String]) == [], "reset empties SupportedSIMs")
             check((modified["Untouched"] as? [String: Bool]) == ["flag": true] && reset[0].1 == infoData && reset[2].1 == files[2].1, "reset preserves other settings and bytes")
             rejects("wrong reset donor identity") { _ = try StockReset.files(from: files, expectedIdentifier: "com.apple.Vodafone_ro") }
+        }
+        // Experimental PNR transplant: only the one gateway field may change.
+        for format in [PropertyListSerialization.PropertyListFormat.xml, .binary] {
+            let gateway = ["+447937985220", "+447937985221"]
+            let sourceInfo = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.apple.SingTel_sg", "CFBundleVersion": "73.0"], format: .xml, options: 0)
+            let targetInfo = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.apple.CarrierLab", "CFBundleVersion": "73.0"], format: .xml, options: 0)
+            let sourceCarrier = try PropertyListSerialization.data(fromPropertyList: [CarrierPNRMerge.key: gateway, "SingtelOnly": true], format: format, options: 0)
+            let targetCarrier = try PropertyListSerialization.data(fromPropertyList: ["Supports5GStandalone": true, "SupportsVoNR": true], format: format, options: 0)
+            let sourceFiles: [(String, Data)] = [("Info.plist", sourceInfo), ("carrier.plist", sourceCarrier), ("signatures/common.plist", Data([1, 2, 3]))]
+            let targetFiles: [(String, Data)] = [("Info.plist", targetInfo), ("carrier.plist", targetCarrier), ("signatures/common.plist", Data([4, 5, 6]))]
+            let merged = try CarrierPNRMerge.apply(sourceFiles: sourceFiles, targetFiles: targetFiles, hardware: "V64AP")
+            let result = try PropertyListSerialization.propertyList(from: merged.files.first { $0.0 == "carrier.plist" }!.1, format: nil) as! [String: Any]
+            check((result[CarrierPNRMerge.key] as? [String]) == gateway, "Singtel PNR copied")
+            check((result["Supports5GStandalone"] as? Bool) == true && (result["SupportsVoNR"] as? Bool) == true, "CarrierLab SA and VoNR retained")
+            check(merged.files.first { $0.0 == "signatures/common.plist" }!.1 == targetFiles[2].1, "original signature files untouched")
+            check(merged.addresses == gateway, "PNR gateway list reported")
+            rejects("PNR transplant rejects wrong target") {
+                let wrongInfo = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.apple.MTS_ru"], format: .xml, options: 0)
+                let wrong = [("Info.plist", wrongInfo), ("carrier.plist", targetCarrier), ("signatures/common.plist", Data([4, 5, 6]))]
+                _ = try CarrierPNRMerge.apply(sourceFiles: sourceFiles, targetFiles: wrong, hardware: "V64AP")
+            }
+            let baseGateway = ["+447937985220"]
+            let boardGateway = ["+447937985229"]
+            let baseCarrier = try PropertyListSerialization.data(fromPropertyList: [CarrierPNRMerge.key: baseGateway], format: format, options: 0)
+            let boardOverride = try PropertyListSerialization.data(fromPropertyList: [CarrierPNRMerge.key: boardGateway], format: format, options: 0)
+            let boardSource = [("Info.plist", sourceInfo), ("carrier.plist", baseCarrier), ("overrides_V64.plist", boardOverride)]
+            let boardMerged = try CarrierPNRMerge.apply(sourceFiles: boardSource, targetFiles: targetFiles, hardware: "V64AP")
+            let boardResult = try PropertyListSerialization.propertyList(from: boardMerged.files.first { $0.0 == "carrier.plist" }!.1, format: nil) as! [String: Any]
+            check((boardResult[CarrierPNRMerge.key] as? [String]) == boardGateway, "board override PNR takes precedence over base")
         }
         let restore = InstallReceipt(deviceHash: InstallReceipt.hash(device.udid), selectorHash: InstallReceipt.hash(mtsLine.selector!), targetID: "com.apple.MTS_ru", targetVersion: "", previousID: "com.apple.Vodafone_ro", previousVersion: "73.0", date: Date(), operation: "restoreStock")
         check(restore.verified(on: device), "restore verifies when the active profile is observed")
