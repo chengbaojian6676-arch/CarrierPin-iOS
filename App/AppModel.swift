@@ -399,7 +399,8 @@ final class AppModel: ObservableObject {
                        profile.version.compare(actualLine.version, options: .numeric) == .orderedAscending {
                         throw CarrierError.message("Установка более старой версии того же профиля заблокирована. Сначала вернитесь к штатному профилю на вкладке «Установка».")
                     }
-                    let files = try self.catalog.files(for: profile, mergingSingtelPNR: mergingSingtelPNR,\n                                                       hardware: current.hardware)
+                    let files = try self.catalog.files(for: profile, mergingSingtelPNR: mergingSingtelPNR,
+                                                       hardware: current.hardware)
                     try connection.install(files: files, selector: selector) {
                         let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
                                                     targetID: profile.identifier, targetVersion: profile.version,
