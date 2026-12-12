@@ -117,7 +117,7 @@ struct TestRunner {
         let carrierLab73 = profiles.first { $0.path == "ios2721-v63/CarrierLab.bundle" }!
         let singtelV64 = research.settings(for: singtel73, hardware: "V64AP").first!
         let carrierLabV64 = research.settings(for: carrierLab73, hardware: "V64AP").first!
-        let expectedPNR = (220...229).map { "+447937985\\($0)" }
+        let expectedPNR = (220...229).map { "+447937985\($0)" }
         check(singtel73.version == "73.0" && carrierLab73.version == "73.0", "same-version Singtel and CarrierLab 73.0 source profiles")
         check(singtelV64.boards == ["V64"] && singtelV64.registration == expectedPNR, "Singtel V64 PNR gateway list verified in catalog metadata")
         check(carrierLabV64.boards == ["V64"] && carrierLabV64.registration.isEmpty, "CarrierLab V64 73.0 has no PNR gateway in source metadata")
