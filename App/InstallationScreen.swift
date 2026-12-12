@@ -4,6 +4,7 @@ struct InstallationScreen: View {
     @EnvironmentObject private var model: AppModel
     @ViewState<Bool> private var connection = false
     @ViewState<Bool> private var confirmInstall = false
+    @State private var mergeSingtelPNR = false
 
     var body: some View {
         NavigationStack {
@@ -67,16 +68,19 @@ struct InstallationScreen: View {
             .carrierScreen()
             .navigationTitle("Установка")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: model.selectedProfile?.identifier) { _, identifier in
+                if identifier != "com.apple.CarrierLab" { mergeSingtelPNR = false }
+            }
             .sheet(isPresented: $connection) { ConnectionScreen() }
             .safeAreaInset(edge: .bottom) { primaryAction }
             .alert("Установить профиль?", isPresented: $confirmInstall) {
                 Button("Установить", role: .destructive) {
                     if let profile = model.selectedProfile, let line = model.selectedLine,
-                       model.installationBlocker == nil { model.install(profile, line: line) }
+                       model.installationBlocker == nil { model.install(profile, line: line, mergingSingtelPNR: mergeSingtelPNR) }
                 }
                 Button("Отмена", role: .cancel) { }
             } message: {
-                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), версия \(model.selectedProfile?.version ?? ""). Связь может временно прерваться. После отправки дождитесь применения и проверьте активный профиль.")
+                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), версия \(model.selectedProfile?.version ?? "").\(mergeSingtelPNR ? " Включён экспериментальный перенос Singtel PNR. Подпись Apple после изменения carrier.plist не пересоздаётся; iOS может отклонить пакет или проигнорировать поле." : "") Связь может временно прерваться. После отправки проверьте активный профиль через LocalDevVPN.")
             }
 
         }
@@ -161,7 +165,13 @@ struct InstallationScreen: View {
                             Label("Сравнить с текущим профилем", systemImage: "arrow.left.arrow.right")
                         }
                     }
-                    Button("Выбрать другой профиль") { model.showProfiles() }.disabled(model.busy)
+                    if profile.identifier == "com.apple.CarrierLab" {
+                        Toggle("Экспериментально перенести Singtel PNR", isOn: $mergeSingtelPNR)
+                            .disabled(model.busy)
+                        Text("Переносится только PhoneNumberRegistrationGatewayAddress из SingTel_sg той же версии и семейства устройства. Настройки SA 5G / VoNR CarrierLab не заменяются. Подпись Apple после изменения plist не становится действительной; установка может быть отклонена.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button("Выбрать другой профиль") { mergeSingtelPNR = false; model.showProfiles() }.disabled(model.busy)
                 } else {
                     Button { model.showProfiles() } label: {
                         Label("Выбрать профиль", systemImage: "square.grid.2x2")
