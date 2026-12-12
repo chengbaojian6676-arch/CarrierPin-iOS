@@ -367,7 +367,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
-    func install(_ profile: CarrierProfile, line: SIMLine, completion: ((Result<Void, Error>) -> Void)? = nil) {
+    func install(_ profile: CarrierProfile, line: SIMLine, mergingSingtelPNR: Bool = false, completion: ((Result<Void, Error>) -> Void)? = nil) {
         guard let expectedDevice = device, receipt == nil, !receiptUnreadable, begin("Проверка пакета и выбранной SIM…") else {
             completion?(.failure(CarrierError.message("Установка заблокирована: проверьте SIM, устройство и состояние предыдущей операции.")))
             return
@@ -399,7 +399,7 @@ final class AppModel: ObservableObject {
                        profile.version.compare(actualLine.version, options: .numeric) == .orderedAscending {
                         throw CarrierError.message("Установка более старой версии того же профиля заблокирована. Сначала вернитесь к штатному профилю на вкладке «Установка».")
                     }
-                    let files = try self.catalog.files(for: profile)
+                    let files = try self.catalog.files(for: profile, mergingSingtelPNR: mergingSingtelPNR,\n                                                       hardware: current.hardware)
                     try connection.install(files: files, selector: selector) {
                         let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
                                                     targetID: profile.identifier, targetVersion: profile.version,
@@ -412,8 +412,13 @@ final class AppModel: ObservableObject {
                 let sent = pending
                 DispatchQueue.main.async {
                     self.receipt = sent
-                    self.finish("Профиль отправлен. Подождите применения, затем проверьте активный профиль через LocalDevVPN.")
-                    self.events.send(OperationEvent(title: profile.name, detail: "Отправлен · ожидается проверка фактически активного профиля", date: Date(), context: sent.map { OperationContext(receipt: $0, line: line) }))
+                    let detail = mergingSingtelPNR
+                        ? "CarrierLab отправлен с экспериментально перенесённым Singtel PNR. Подпись Apple для изменённого carrier.plist не пересоздана; принятие iOS не гарантировано."
+                        : "Отправлен · ожидается проверка фактически активного профиля"
+                    self.finish(mergingSingtelPNR
+                        ? "Профиль отправлен с экспериментальным PNR-переносом. Проверьте, приняла ли iOS конфигурацию."
+                        : "Профиль отправлен. Подождите применения, затем проверьте активный профиль через LocalDevVPN.")
+                    self.events.send(OperationEvent(title: profile.name, detail: detail, date: Date(), context: sent.map { OperationContext(receipt: $0, line: line) }))
                     completion?(.success(()))
                 }
             } catch {
