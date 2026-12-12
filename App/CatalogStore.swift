@@ -55,7 +55,26 @@ final class CatalogStore {
     func available(for device: DeviceSnapshot?) -> [CarrierProfile] {
         ProfileCatalogLookup.available(profiles: profiles, device: device)
     }
-    func files(for profile: CarrierProfile) throws -> [(String, Data)] {
+    func files(for profile: CarrierProfile, mergingSingtelPNR: Bool = false,
+               hardware: String? = nil) throws -> [(String, Data)] {
+        let targetFiles = try rawFiles(for: profile)
+        guard mergingSingtelPNR else { return targetFiles }
+        guard profile.identifier == "com.apple.CarrierLab", let hardware, !hardware.isEmpty else {
+            throw CarrierError.message("Singtel PNR 仅能合并到已识别机型的 CarrierLab 配置。")
+        }
+        let parent = (profile.path as NSString).deletingLastPathComponent
+        let sourcePath = parent + "/SingTel_sg.bundle"
+        guard let sourceProfile = profiles.first(where: {
+            $0.path == sourcePath && $0.identifier == "com.apple.SingTel_sg" && $0.version == profile.version
+        }) else {
+            throw CarrierError.message("目录中没有与 CarrierLab 同版本、同设备系列的 Singtel 配置。")
+        }
+        let sourceFiles = try rawFiles(for: sourceProfile)
+        return try CarrierPNRMerge.apply(sourceFiles: sourceFiles, targetFiles: targetFiles,
+                                          hardware: hardware).files
+    }
+
+    private func rawFiles(for profile: CarrierProfile) throws -> [(String, Data)] {
         try validate(archivePath)
         let archive = try Archive(url: archivePath, accessMode: .read)
         let prefix = "embedded_catalog/" + profile.path + "/"
