@@ -24,7 +24,7 @@ enum CarrierPNRMerge {
         // The gateway is normally in carrier.plist. Also inspect the exact board override
         // so the implementation remains correct if a carrier moves the key there.
         let board = hardware.lowercased().hasSuffix("ap") ? String(hardware.dropLast(2)) : hardware
-        let overrideData = sourceFiles.first(where: { $0.0 == "overrides_\\(board).plist" })?.1
+        let overrideData = sourceFiles.first(where: { $0.0 == "overrides_\(board).plist" })?.1
         let override = try overrideData.flatMap { try plistDictionary($0) }
         // Match the catalog generator's merge rule: a board-specific override wins over base.
         let candidates: [Any?] = [override?[key], sourceCarrier[key]]
@@ -58,7 +58,7 @@ enum CarrierPNRMerge {
     }
     private static func requiredFile(_ name: String, in files: [(String, Data)]) throws -> Data {
         guard let data = files.first(where: { $0.0 == name })?.1 else {
-            throw CarrierError.message("PNR 合并失败：缺少 \\(name)。")
+            throw CarrierError.message("PNR 合并失败：缺少 \(name)。")
         }
         return data
     }
