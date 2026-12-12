@@ -3,7 +3,8 @@ import SwiftUI
 struct InstallationScreen: View {
     @EnvironmentObject private var model: AppModel
     @ViewState<Bool> private var connection = false
-    @ViewState<Bool> private var confirmInstall = false\n    @State private var mergeSingtelPNR = false
+    @ViewState<Bool> private var confirmInstall = false
+    @State private var mergeSingtelPNR = false
 
     var body: some View {
         NavigationStack {
